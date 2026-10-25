@@ -37,17 +37,18 @@
  *       strength: 50                    # % opacity
  *
  * Elements: heading, name, toggle, source, card, hero, backdrop, logo, tile, badge, title, subtitle, progress, bar,
- * times, controls, disc, speaker, volume, channels, channel.
+ * times, controls, disc, power, speaker, volume, channels, channel.
  * Properties are CSS names; size, weight and colour are short for font-size, font-weight and color.
  * Bare numbers become px. Each block can also be a list of single properties.
  *
+ * A power disc turns the TV off, if the TV supports it.
  * The speaker disc at the right of the controls swaps the discs for the volume line, and back.
  * Tapping a channel tunes the TV to it (switching the TV to `live_source` first if needed).
  * The card hides itself while the TV is off or unavailable.
  */
 
 (() => {
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -56,6 +57,7 @@
   const LOGO_PX = 56;
   const EPG_REFRESH_MS = 60000;
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel
+  const TURN_OFF = 256; // MediaPlayerEntityFeature.TURN_OFF
 
   const VOLUME_DEFAULTS = {
     icon: false,
@@ -73,7 +75,7 @@
     channels: ".channels", channel: ".channels .ch",
     card: "ha-card", hero: ".hero", backdrop: ".backdrop", logo: ".logo", tile: ".logo.tile", badge: ".badge",
     title: ".title", subtitle: ".sub", progress: ".progress", bar: ".progress i", times: ".times",
-    controls: ".controls", disc: ".disc", speaker: ".spk", volume: ".volume",
+    controls: ".controls", disc: ".disc", power: ".pwr", speaker: ".spk", volume: ".volume",
   };
   const ALIASES = { size: "font-size", weight: "font-weight", colour: "color" };
   const UNITLESS = new Set(["font-weight", "opacity", "z-index", "line-height", "flex", "flex-grow", "flex-shrink", "order"]);
@@ -226,6 +228,7 @@
           <div class="row">
             <div class="controls"></div>
             <div class="volume"></div>
+            <button class="disc pwr" type="button" aria-label="Turn off" title="Turn off" hidden><ha-icon icon="mdi:power"></ha-icon></button>
             <button class="disc spk" type="button" aria-label="Volume" aria-pressed="false"><ha-icon icon="mdi:volume-high"></ha-icon></button>
           </div>
         </ha-card>
@@ -234,7 +237,7 @@
       this._el = {
         backdrop: $(".backdrop"), blurred: $(".blurred"), logo: $(".logo"), badge: $(".badge"),
         title: $(".title"), sub: $(".sub"), progWrap: $(".prog-wrap"), bar: $(".progress i"),
-        t0: $(".t0"), t1: $(".t1"), controls: $(".controls"), volume: $(".volume"), row: $(".row"), spk: $(".spk"),
+        t0: $(".t0"), t1: $(".t1"), controls: $(".controls"), volume: $(".volume"), row: $(".row"), pwr: $(".pwr"), spk: $(".spk"),
         heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"),
         channels: $(".channels"), list: $(".channels .list"),
       };
@@ -247,6 +250,7 @@
         const b = e.target.closest("button[data-n]");
         if (b) this._press(Number(b.dataset.n));
       });
+      this._el.pwr.addEventListener("click", () => this._hass.callService("media_player", "turn_off", { entity_id: this._config.entity }));
       this._el.spk.addEventListener("click", () => this._setVolOpen(!this._volOpen));
       // Using the slider keeps it open.
       for (const ev of ["pointerdown", "keydown"]) this._el.volume.addEventListener(ev, () => this._volOpen && this._armVolIdle());
@@ -438,6 +442,7 @@
       }
       const tv = this._state(this._config.entity).attributes;
       this._el.source.textContent = tv.source ?? "";
+      this._el.pwr.hidden = !(tv.supported_features & TURN_OFF);
       const tuned = tv.source === this._config.live_source || tv.media_content_type === "channel" ? tv.media_title : null;
       if (tuned !== this._tuned) {
         this._tuned = tuned;
@@ -676,17 +681,18 @@
     .times { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px;
              font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     [hidden] { display: none !important; }
-    /* The discs, or (after the speaker disc) the volume line; the speaker stays put at the right. */
+    /* The discs and power, or (after the speaker disc) the volume line; the speaker stays put at the right. */
     .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 32px; }
     .controls { display: flex; gap: 8px; flex: none; }
-    .row:not(.vol) .volume, .row.vol .controls { display: none; }
+    .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr { display: none; }
     .disc {
       width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
       display: grid; place-items: center;
       background: var(--gray100, var(--card-background-color)); color: var(--primary-text-color);
       --mdc-icon-size: 20px; transition: background-color 150ms;
     }
-    .spk { margin-left: auto; }
+    .pwr, .spk { margin-left: auto; }
+    .row:not(.vol) .pwr:not([hidden]) + .spk { margin-left: -8px; }
     .row.vol .spk { background: rgb(201, 126, 11); }
     .disc:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .volume { flex: 1; min-width: 0; }

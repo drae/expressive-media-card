@@ -268,6 +268,17 @@ ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "40px" && $(c, ".hero"
   ok(!$(stay, ".row").classList.contains("vol"), "detaching closes it");
   vc.remove(); quick.remove();
 
+  // power disc: only for a TV that can turn off; next to the speaker
+  ok($(vc, ".pwr").hidden, "no power disc when the TV can't turn off");
+  states = base();
+  states[TV].attributes.supported_features = 24381;
+  const pc = mk();
+  const pwr = $(pc, ".pwr");
+  ok(!pwr.hidden && pwr.nextElementSibling === $(pc, ".spk"), "power disc shown left of the speaker for a TV that can turn off");
+  pwr.click();
+  ok(last() === JSON.stringify(["media_player", "turn_off", { entity_id: TV }]), "power turns the TV off " + last());
+  pc.remove();
+
   c.remove(); ch.remove(); bad.remove();
   ok(true, "disconnect without error");
   setTimeout(() => process.exit(), 0);

@@ -8,6 +8,8 @@ A "now playing" card for a TV that has other players behind its inputs. It shows
 - **A channel list** (optional): every channel's programme now and next, opened from "Channels" in the card's heading. Tap a channel to tune the TV to it.
 - **The TV's own apps**: the app's icon.
 
+A power disc beside the speaker disc turns the TV off, shown only if the TV's `media_player` supports turning off.
+
 Volume uses [expressive-slider-card](https://github.com/drae/expressive-slider-card), which must be loaded too. It stays out of the way: a speaker disc at the right of the controls swaps the discs for a thin volume line, and the discs come back on a second tap or after 10 seconds without use. The card hides itself while the TV is off or unavailable.
 
 It is a single plain JavaScript file with no dependencies.
@@ -85,7 +87,7 @@ rest_command:
 
 ## Styles
 
-`styles:` takes one block per element: `heading`, `name`, `toggle`, `source`, `channels`, `channel`, `card`, `hero`, `backdrop`, `logo`, `tile`, `badge`, `title`, `subtitle`, `progress`, `bar`, `times`, `controls`, `disc`, `speaker` (the volume disc) and `volume`. Properties are CSS names. `size`, `weight` and `colour` are short for `font-size`, `font-weight` and `color`, and bare numbers become px. A block can also be a list of single properties.
+`styles:` takes one block per element: `heading`, `name`, `toggle`, `source`, `channels`, `channel`, `card`, `hero`, `backdrop`, `logo`, `tile`, `badge`, `title`, `subtitle`, `progress`, `bar`, `times`, `controls`, `disc`, `power` (the power disc), `speaker` (the volume disc) and `volume`. Properties are CSS names. `size`, `weight` and `colour` are short for `font-size`, `font-weight` and `color`, and bare numbers become px. A block can also be a list of single properties.
 
 `styles.blur` sets the blurred logo instead of a CSS rule:
 
