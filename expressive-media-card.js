@@ -66,12 +66,13 @@
  */
 
 (() => {
-  const VERSION = "0.6.0";
+  const VERSION = "0.6.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
   const US_TV = new Set(["TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"]);
   const BLUR_DEFAULTS = { blur: 40, zoom: 3, strength: 50 };
+  const SPEAKER_BLUR = { blur: 16, strength: 60 }; // cover art stays recognisable behind the tile
   const LOGO_PX = 56;
   const EPG_REFRESH_MS = 60000;
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel
@@ -186,7 +187,7 @@
         this._open = false;
         this._sList = null;
         this._volumeConfig = merge(merge(VOLUME_DEFAULTS, { entity: config.entity }), config.volume ?? {});
-        this._blur = { ...BLUR_DEFAULTS, ...flat(config.styles?.blur) };
+        this._blur = { ...BLUR_DEFAULTS, ...SPEAKER_BLUR, ...flat(config.styles?.blur) };
         this._key = null;
         if (this.shadowRoot) this._applyConfig();
         return;
@@ -975,7 +976,7 @@
     .scrim { position: fixed; inset: 0; z-index: 4; border: 0; padding: 0; background: transparent; cursor: default; }
     .hero.spkmode { flex-direction: row; align-items: flex-end; gap: 16px; }
     .hero.spkmode .text { flex: 1; }
-    .hero.spkmode .blurred { background-size: cover; background-position: center; }
+    .hero.spkmode .blurred { inset: -8%; background-size: cover; background-position: center; }
     .cover { position: relative; z-index: 1; width: 88px; height: 88px; flex: none; border-radius: 12px;
              background: var(--gray100, rgba(127, 127, 127, 0.25)) center / cover no-repeat; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
     ha-card.idle { padding-top: 16px; }
@@ -986,7 +987,7 @@
     .ch .cl.art { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; justify-self: center; }
     .ch .dur { font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     div.ch { cursor: default; }
-    .ch { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
+    .ch { box-sizing: border-box; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
           background: var(--popupBG, var(--secondary-background-color)); border: 0; border-radius: 16px; padding: 8px 12px;
           color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .ch.cur { box-shadow: inset 0 0 0 2px rgb(201, 126, 11); }

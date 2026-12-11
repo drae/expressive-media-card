@@ -122,7 +122,7 @@ Queue and Favourites appear only for Sonos and Music Assistant players, which th
 | `music_assistant` | looked up | The Music Assistant config entry ID. The card reads it from the entity registry if this is not set. |
 | `rows` | `4` | List rows visible before the list scrolls. |
 | `idle` | `slim` | `slim` or `hide`. |
-| `volume`, `volume_idle`, `styles` | | As for a TV. `styles` also takes `list`, `item`, `menu` and `cover`. |
+| `volume`, `volume_idle`, `styles` | | As for a TV. `styles` also takes `list`, `item`, `menu` and `cover`; `styles.blur` defaults to blur 16, strength 60 for cover art. |
 
 ## Styles
 
