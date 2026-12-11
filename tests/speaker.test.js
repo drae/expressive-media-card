@@ -153,6 +153,39 @@ const last = () => JSON.stringify(calls.at(-1));
   await later();
   ok(!ws.some((m) => m.type === "config/entity_registry/get") && ws.every((m) => m.service_data.config_entry_id === "GIVEN"), "music_assistant config entry used as given");
 
+  // Sonos speaker with its Music Assistant player: MA favourites first, Sonos ones after; MA queue while MA plays
+  const MA = "media_player.kitchen_ma";
+  reset();
+  states[MA] = { state: "idle", attributes: { friendly_name: "Kitchen MA" } };
+  wsReply = (m) => {
+    if (m.type === "config/entity_registry/get") return Promise.resolve({ config_entry_id: m.entity_id === MA ? "MAENTRY" : "X" });
+    if (m.service === "get_queue") return Promise.resolve({ response: { [m.target.entity_id]: m.domain === "sonos" ? [{ media_title: "Sonos track" }]
+      : { current_index: 0, queue_items: [{ name: "MA track", media_item: {} }] } } });
+    return Promise.resolve({ response: { items: m.service_data.media_type === "radio"
+      ? [{ name: "KQED", media_type: "radio", uri: "library://radio/9" }] : [] } });
+  };
+  c = mk({ name: "Kitchen", music_assistant_player: MA });
+  click($(c, '.tog[data-list="favs"]'));
+  await later();
+  ok(ws.filter((m) => m.service === "get_library").every((m) => m.service_data.config_entry_id === "MAENTRY"), "MA entry looked up from the MA player");
+  rows = $$(c, ".channels .ch");
+  ok(rows.map((r) => r.querySelector(".title").textContent).join() === "KQED,Adele Radio,WFMT", "MA favourites first, then Sonos favourites");
+  ok(rows[1].querySelector(".sub").textContent === "Sonos favourite", "Sonos favourites labelled when mixed");
+  click(rows[0]);
+  ok(last() === JSON.stringify(["music_assistant", "play_media", { entity_id: MA, media_id: "library://radio/9", media_type: "radio" }]), "MA favourite plays through the MA player");
+  click(rows[2]);
+  ok(last() === JSON.stringify(["media_player", "select_source", { entity_id: SP, source: "WFMT" }]), "Sonos favourite still selected on the speaker");
+  click($(c, '.tog[data-list="queue"]'));
+  await later();
+  ok($$(c, ".channels .ch")[0].textContent.includes("Sonos track"), "Sonos queue while MA is idle (app or AirPlay playing)");
+  states[MA] = { state: "playing", attributes: { friendly_name: "Kitchen MA", media_content_id: "library://radio/9" } };
+  c.hass = hass();
+  await later();
+  ok($$(c, ".channels .ch")[0].textContent.includes("MA track"), "MA queue while MA plays");
+  click($(c, '.tog[data-list="favs"]'));
+  await later();
+  ok($$(c, ".channels .ch")[0].classList.contains("cur"), "playing MA favourite ringed");
+
   // load errors
   reset("music_assistant");
   wsReply = () => Promise.reject(new Error("nope"));

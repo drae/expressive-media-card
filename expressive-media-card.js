@@ -56,6 +56,8 @@
  *     - media_player.dining_room_sonos
  *   queue: true                         # Queue toggle in the heading (Sonos and Music Assistant)
  *   favourites: true                    # Favourites toggle: Sonos favourites, or Music Assistant library favourites
+ *   music_assistant_player: media_player.kitchen_ma  # the speaker's Music Assistant player, when entity is the Sonos one:
+ *                                       #   its favourites are listed first and played through it, and its queue shows while it plays
  *   music_assistant: 01ABC...           # Music Assistant config entry, if the card can't look it up
  *   favourite_types:                    # Music Assistant favourites to list
  *     - radio
@@ -64,7 +66,7 @@
  */
 
 (() => {
-  const VERSION = "0.5.0";
+  const VERSION = "0.6.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -341,6 +343,7 @@
       this._el.qtog.hidden = !this._speaker || !this._config.queue;
       this._el.ftog.hidden = !this._speaker || !this._config.favourites;
       this._favs = null;
+      this._maFavs = null;
       this._queue = null;
       this._el.channels.style.setProperty("--emc-rows", this._channelsCfg?.rows ?? this._config.rows ?? 4);
       if (this._config.logos) loadChannels(this._config.logos).then((list) => {
@@ -504,7 +507,7 @@
         const resume = s.state !== "off" && (a.media_title || a.media_content_id);
         return {
           idle: true, title: "Nothing playing",
-          sub: resume ? `Resume ${a.media_title ?? ""}`.trim() : c.favourites && this._platform() ? "Pick a favourite" : "",
+          sub: resume ? `Resume ${a.media_title ?? ""}`.trim() : c.favourites && (this._maId() || this._sonosFavs().length) ? "Pick a favourite" : "",
           art: null, progress: null,
           controls: resume ? [{ icon: "mdi:play", label: "Resume", call: [c.entity, "media_play"] }] : [],
         };
@@ -542,13 +545,14 @@
       const e = this._el, c = this._config;
       const a = this._state(c.entity).attributes;
       const p = this._platform();
-      e.qtog.hidden = !c.queue || !p;
-      e.ftog.hidden = !c.favourites || !(p === "music_assistant" || (p === "sonos" && this._sonosFavs().length));
+      e.qtog.hidden = !c.queue || !(p || this._maId());
+      e.ftog.hidden = !c.favourites || !(this._maId() || this._sonosFavs().length);
       e.pwr.hidden = true;
       e.source.textContent = "";
       this._paintGroup();
 
-      const track = JSON.stringify([a.media_content_id, a.media_title, a.queue_position, a.source]);
+      const ma = this._state(this._maId());
+      const track = JSON.stringify([a.media_content_id, a.media_title, a.queue_position, a.source, ma?.state, ma?.attributes.media_content_id]);
       if (track !== this._track) {
         this._track = track;
         if (this._sList === "queue") this._loadQueue();
@@ -627,19 +631,25 @@
       return r?.response;
     }
 
+    // The Music Assistant player for this speaker: `music_assistant_player`, or the entity itself if it is one.
+    _maId() {
+      return this._config.music_assistant_player ?? (this._platform() === "music_assistant" ? this._config.entity : null);
+    }
+
     async _loadQueue() {
       const id = this._config.entity;
-      const p = this._platform();
+      const ma = this._maId();
+      const maActive = ma && (ma === id || ACTIVE.has(this._state(ma)?.state));
       try {
-        if (p === "sonos") {
+        if (this._platform() === "sonos" && !maActive) {
           const r = await this._respond("sonos", "get_queue", {}, id);
           const pos = this._state(id)?.attributes.queue_position;
           this._queue = (r?.[id] ?? []).map((q, n) => ({
             title: q.media_title ?? q.media_content_id, sub: [q.media_artist, q.media_album_name].filter(Boolean).join(" · "),
             cur: n === pos, play: true,
           }));
-        } else if (p === "music_assistant") {
-          const r = (await this._respond("music_assistant", "get_queue", { limit: 100 }, id))?.[id];
+        } else if (ma) {
+          const r = (await this._respond("music_assistant", "get_queue", { limit: 100 }, ma))?.[ma];
           // Music Assistant can't jump to a queue item from Home Assistant, so its rows only show the queue.
           this._queue = (r?.queue_items ?? []).map((q, n) => ({
             title: q.name ?? q.media_item?.name, art: q.media_item?.image, dur: q.duration, cur: n === r.current_index, play: false,
@@ -653,28 +663,31 @@
     }
 
     _sonosFavs() {
-      return (this._state(this._config.entity)?.attributes.source_list ?? []).filter((s) => !NOT_FAVOURITES.has(s));
+      return this._platform() === "sonos"
+        ? (this._state(this._config.entity)?.attributes.source_list ?? []).filter((s) => !NOT_FAVOURITES.has(s))
+        : [];
     }
 
+    // Music Assistant library favourites first (played through Music Assistant), then Sonos favourites (selected on the speaker).
     async _loadFavs() {
       const c = this._config;
-      if (this._platform() === "sonos") {
-        this._favs = this._sonosFavs().map((name) => ({ title: name, source: name }));
-        return this._paintSpeakerList();
+      const ma = this._maId();
+      if (ma && !(this._maFavs && Date.now() - this._favsAt < FAV_TTL_MS)) {
+        try {
+          const entry = c.music_assistant ?? (await this._hass.callWS({ type: "config/entity_registry/get", entity_id: ma })).config_entry_id;
+          const lists = await Promise.all(c.favourite_types.map((t) =>
+            this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: t, favorite: true, limit: 50 })));
+          this._maFavs = lists.flatMap((r) => r?.items ?? []).map((i) => ({
+            title: i.name, sub: i.media_type === "radio" ? "Radio" : i.media_type === "playlist" ? "Playlist" : "", art: i.image, uri: i.uri, type: i.media_type,
+          }));
+          this._favsAt = Date.now();
+          this._fError = false;
+        } catch (_) {
+          this._fError = true;
+        }
       }
-      if (this._favs && Date.now() - this._favsAt < FAV_TTL_MS) return;
-      try {
-        const entry = c.music_assistant ?? (await this._hass.callWS({ type: "config/entity_registry/get", entity_id: c.entity })).config_entry_id;
-        const lists = await Promise.all(c.favourite_types.map((t) =>
-          this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: t, favorite: true, limit: 50 })));
-        this._favs = lists.flatMap((r) => r?.items ?? []).map((i) => ({
-          title: i.name, sub: i.media_type === "radio" ? "Radio" : i.media_type === "playlist" ? "Playlist" : "", art: i.image, uri: i.uri, type: i.media_type,
-        }));
-        this._favsAt = Date.now();
-        this._fError = false;
-      } catch (_) {
-        this._fError = true;
-      }
+      const sonos = this._sonosFavs().map((name) => ({ title: name, sub: ma ? "Sonos favourite" : "", source: name }));
+      this._favs = this._fError && !sonos.length ? null : [...(this._maFavs ?? []), ...sonos];
       this._paintSpeakerList();
     }
 
@@ -685,9 +698,8 @@
     _playFavourite(n) {
       const f = this._favs?.[n];
       if (!f) return;
-      const id = this._config.entity;
-      if (f.source) this._hass.callService("media_player", "select_source", { entity_id: id, source: f.source });
-      else this._hass.callService("music_assistant", "play_media", { entity_id: id, media_id: f.uri, media_type: f.type });
+      if (f.source) this._hass.callService("media_player", "select_source", { entity_id: this._config.entity, source: f.source });
+      else this._hass.callService("music_assistant", "play_media", { entity_id: this._maId(), media_id: f.uri, media_type: f.type });
     }
 
     _paintSpeakerList() {
@@ -705,11 +717,12 @@
       const items = q ? this._queue : this._favs;
       const what = q ? "queue" : "favourites";
       const a = this._state(this._config.entity)?.attributes ?? {};
+      const maA = this._state(this._maId())?.attributes ?? {};
       let html;
       if (!items) html = `<div class="msg">${(q ? this._qError : this._fError) ? `Couldn't load the ${what}.` : "Loading…"}</div>`;
       else if (!items.length) html = `<div class="msg">${q ? "Nothing queued." : "No favourites."}</div>`;
       else html = items.map((it, n) => {
-        const cur = q ? it.cur : it.uri ? it.uri === a.media_content_id : it.source === a.source;
+        const cur = q ? it.cur : it.uri ? it.uri === maA.media_content_id : it.source === a.source;
         const art = it.art ? `<img class="cl art" src="${esc(it.art)}" alt="">` : `<span class="cl num">${q ? n + 1 : ""}</span>`;
         const body = `${art}<span class="ci"><span class="title">${esc(it.title)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ""}</span>${it.dur ? `<span class="dur">${duration(it.dur)}</span>` : ""}`;
         return q && !it.play

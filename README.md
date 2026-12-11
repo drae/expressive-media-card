@@ -118,6 +118,7 @@ Queue and Favourites appear only for Sonos and Music Assistant players, which th
 | `queue` | `true` | The Queue toggle. |
 | `favourites` | `true` | The Favourites toggle. |
 | `favourite_types` | `[radio, playlist]` | Music Assistant library types to list as favourites. |
+| `music_assistant_player` | none | For a Sonos speaker that Music Assistant also plays to: the speaker's Music Assistant player. Its library favourites come first in Favourites and play through Music Assistant; the Sonos favourites follow. While it plays, Queue shows its queue instead of the Sonos one. The card still follows the Sonos entity, so playback from the Sonos app or AirPlay shows too. |
 | `music_assistant` | looked up | The Music Assistant config entry ID. The card reads it from the entity registry if this is not set. |
 | `rows` | `4` | List rows visible before the list scrolls. |
 | `idle` | `slim` | `slim` or `hide`. |
