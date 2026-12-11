@@ -37,7 +37,7 @@
  *       strength: 50                    # % opacity
  *
  * Elements: heading, name, toggle, source, card, hero, backdrop, logo, tile, badge, title, subtitle, progress, bar,
- * times, controls, disc, power, speaker, volume, channels, channel.
+ * times, controls, disc, power, speaker, volume, channels, channel; in speaker mode also list, item, menu, cover.
  * Properties are CSS names; size, weight and colour are short for font-size, font-weight and color.
  * Bare numbers become px. Each block can also be a list of single properties.
  *
@@ -45,10 +45,26 @@
  * The speaker disc at the right of the controls swaps the discs for the volume line, and back.
  * Tapping a channel tunes the TV to it (switching the TV to `live_source` first if needed).
  * The card hides itself while the TV is off or unavailable.
+ *
+ * Speaker mode, for a Sonos or Music Assistant player:
+ *
+ *   type: custom:expressive-media-card
+ *   mode: speaker
+ *   entity: media_player.kitchen_sonos
+ *   name: Kitchen
+ *   group:                              # optional rooms offered under "Play on" in the heading
+ *     - media_player.dining_room_sonos
+ *   queue: true                         # Queue toggle in the heading (Sonos and Music Assistant)
+ *   favourites: true                    # Favourites toggle: Sonos favourites, or Music Assistant library favourites
+ *   music_assistant: 01ABC...           # Music Assistant config entry, if the card can't look it up
+ *   favourite_types:                    # Music Assistant favourites to list
+ *     - radio
+ *     - playlist
+ *   idle: slim                          # nothing playing: slim = a "Nothing playing" row, hide = hide the card
  */
 
 (() => {
-  const VERSION = "0.4.0";
+  const VERSION = "0.5.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -58,6 +74,10 @@
   const EPG_REFRESH_MS = 60000;
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel
   const TURN_OFF = 256; // MediaPlayerEntityFeature.TURN_OFF
+  const PREVIOUS = 16, NEXT = 32, GROUPING = 524288; // MediaPlayerEntityFeature
+  const GONE = new Set(["unavailable", "unknown"]);
+  const NOT_FAVOURITES = new Set(["Line-in", "TV"]); // Sonos inputs listed among its favourites
+  const FAV_TTL_MS = 300000;
 
   const VOLUME_DEFAULTS = {
     icon: false,
@@ -72,7 +92,7 @@
 
   const TARGETS = {
     heading: ".heading", name: ".heading .name", toggle: ".heading .tog", source: ".heading .source",
-    channels: ".channels", channel: ".channels .ch",
+    channels: ".channels", channel: ".channels .ch", list: ".channels", item: ".channels .ch", menu: ".menu", cover: ".cover",
     card: "ha-card", hero: ".hero", backdrop: ".backdrop", logo: ".logo", tile: ".logo.tile", badge: ".badge",
     title: ".title", subtitle: ".sub", progress: ".progress", bar: ".progress i", times: ".times",
     controls: ".controls", disc: ".disc", power: ".pwr", speaker: ".spk", volume: ".volume",
@@ -155,6 +175,20 @@
     setConfig(config) {
       if (!config?.entity) throw new Error("Set entity: to the TV's media_player");
       if (config.entity.split(".")[0] !== "media_player") throw new Error("entity must be a media_player");
+      if (config.mode && !["tv", "speaker"].includes(config.mode)) throw new Error("mode must be tv or speaker");
+      this._speaker = config.mode === "speaker";
+      if (this._speaker) {
+        this._config = { queue: true, favourites: true, idle: "slim", favourite_types: ["radio", "playlist"], ...config, logos: false };
+        this._config.group = (config.group ?? []).map((g) => (typeof g === "string" ? { entity: g } : g));
+        this._channelsCfg = null;
+        this._open = false;
+        this._sList = null;
+        this._volumeConfig = merge(merge(VOLUME_DEFAULTS, { entity: config.entity }), config.volume ?? {});
+        this._blur = { ...BLUR_DEFAULTS, ...flat(config.styles?.blur) };
+        this._key = null;
+        if (this.shadowRoot) this._applyConfig();
+        return;
+      }
       this._config = {
         plex_source: "Apple TV",
         live_source: "Live TV",
@@ -198,6 +232,7 @@
       this._stopEpg();
       clearTimeout(this._tuneTimer);
       if (this._volOpen) this._setVolOpen(false);
+      this._setMenu(false);
     }
 
     _build() {
@@ -206,16 +241,22 @@
         <style>${CSS}</style><style id="user"></style>
         <div class="heading" hidden>
           <h4 class="name"></h4>
+          <button class="grp" type="button" hidden aria-haspopup="true" aria-expanded="false"><span class="gname"></span><ha-icon icon="mdi:chevron-down"></ha-icon></button>
           <button class="tog" type="button" hidden aria-expanded="false">Channels<ha-icon icon="mdi:chevron-down"></ha-icon></button>
+          <button class="tog" data-list="queue" type="button" hidden aria-expanded="false">Queue<ha-icon icon="mdi:chevron-down"></ha-icon></button>
+          <button class="tog" data-list="favs" type="button" hidden aria-expanded="false">Favourites<ha-icon icon="mdi:chevron-down"></ha-icon></button>
           <span class="hl"></span>
           <span class="source"></span>
+          <div class="menu" role="menu" hidden></div>
         </div>
+        <button class="scrim" type="button" aria-label="Close" hidden></button>
         <ha-card>
           <div class="hero">
             <div class="backdrop"></div>
             <div class="blurred"></div>
             <div class="logo"></div>
             <img class="badge" alt="" hidden>
+            <div class="cover" hidden></div>
             <div class="text">
               <div class="title"></div>
               <div class="sub"></div>
@@ -226,6 +267,7 @@
             </div>
           </div>
           <div class="row">
+            <div class="itext" hidden><div class="ititle"></div><div class="isub"></div></div>
             <div class="controls"></div>
             <div class="volume"></div>
             <button class="disc pwr" type="button" aria-label="Turn off" title="Turn off" hidden><ha-icon icon="mdi:power"></ha-icon></button>
@@ -240,11 +282,24 @@
         t0: $(".t0"), t1: $(".t1"), controls: $(".controls"), volume: $(".volume"), row: $(".row"), pwr: $(".pwr"), spk: $(".spk"),
         heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"),
         channels: $(".channels"), list: $(".channels .list"),
+        grp: $(".heading .grp"), gname: $(".heading .gname"), menu: $(".menu"), scrim: $(".scrim"),
+        qtog: $('.tog[data-list="queue"]'), ftog: $('.tog[data-list="favs"]'), card: $("ha-card"), hero: $(".hero"),
+        cover: $(".cover"), itext: $(".itext"), ititle: $(".ititle"), isub: $(".isub"),
       };
       this._el.tog.addEventListener("click", () => this._setOpen(!this._open));
+      for (const t of [this._el.qtog, this._el.ftog]) t.addEventListener("click", () => this._setList(this._sList === t.dataset.list ? null : t.dataset.list));
+      this._el.grp.addEventListener("click", () => this._setMenu(this._el.menu.hidden));
+      this._el.scrim.addEventListener("click", () => this._setMenu(false));
+      this._el.menu.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-id]");
+        if (b) this._toggleMember(b.dataset.id);
+      });
       this._el.list.addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-name]");
-        if (b) this._tune(b.dataset.name);
+        const b = e.target.closest("button[data-name], button[data-q], button[data-fav]");
+        if (!b) return;
+        if (b.dataset.name != null) this._tune(b.dataset.name);
+        else if (b.dataset.q != null) this._playQueue(Number(b.dataset.q));
+        else this._playFavourite(Number(b.dataset.fav));
       });
       this._el.controls.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-n]");
@@ -279,10 +334,15 @@
       h.style.setProperty("--emc-zoom", `${LOGO_PX * this._blur.zoom}px`);
       h.style.setProperty("--emc-strength", this._blur.strength / 100);
       if (this._slider) this._slider.setConfig(this._volumeConfig);
-      this._el.heading.hidden = !this._config.name;
+      this._el.heading.hidden = !this._config.name && !this._speaker;
       this._el.name.textContent = this._config.name ?? "";
+      this._el.hero.classList.toggle("spkmode", !!this._speaker);
       this._el.tog.hidden = !this._channelsCfg;
-      this._el.channels.style.setProperty("--emc-rows", this._channelsCfg?.rows ?? 4);
+      this._el.qtog.hidden = !this._speaker || !this._config.queue;
+      this._el.ftog.hidden = !this._speaker || !this._config.favourites;
+      this._favs = null;
+      this._queue = null;
+      this._el.channels.style.setProperty("--emc-rows", this._channelsCfg?.rows ?? this._config.rows ?? 4);
       if (this._config.logos) loadChannels(this._config.logos).then((list) => {
         this._chanList = list;
         this._byName = new Map(list.map((ch) => [ch.name, ch]));
@@ -428,8 +488,246 @@
       this._hass.callService("media_player", service, { entity_id, ...(typeof data === "function" ? data() : data ?? {}) });
     }
 
+    _platform() {
+      const p = this._hass?.entities?.[this._config.entity]?.platform;
+      return p === "sonos" || p === "music_assistant" ? p : null;
+    }
+
+    // What a speaker shows: its own track, or (idle) a slim "Nothing playing" row.
+    _speakerModel(now) {
+      const c = this._config;
+      const s = this._state(c.entity);
+      if (!s || GONE.has(s.state)) return null;
+      const a = s.attributes;
+      if (!ACTIVE.has(s.state) && s.state !== "buffering") {
+        if (c.idle === "hide") return null;
+        const resume = s.state !== "off" && (a.media_title || a.media_content_id);
+        return {
+          idle: true, title: "Nothing playing",
+          sub: resume ? `Resume ${a.media_title ?? ""}`.trim() : c.favourites && this._platform() ? "Pick a favourite" : "",
+          art: null, progress: null,
+          controls: resume ? [{ icon: "mdi:play", label: "Resume", call: [c.entity, "media_play"] }] : [],
+        };
+      }
+      const playing = s.state === "playing";
+      const live = !(a.media_duration > 0);
+      const f = a.supported_features ?? 0;
+      const controls = [];
+      if (!live && f & PREVIOUS) controls.push({ icon: "mdi:skip-previous", label: "Previous", call: [c.entity, "media_previous_track"] });
+      controls.push(playing
+        ? { icon: "mdi:pause", label: "Pause", call: [c.entity, "media_pause"] }
+        : { icon: "mdi:play", label: "Play", call: [c.entity, "media_play"] });
+      if (!live && f & NEXT) controls.push({ icon: "mdi:skip-next", label: "Next", call: [c.entity, "media_next_track"] });
+      return {
+        title: a.media_title ?? a.source ?? a.friendly_name,
+        sub: [a.media_artist, a.media_album_name].filter(Boolean).join(" · ") || a.media_channel || (live ? "Live radio" : ""),
+        rating: null,
+        art: picture(s) ? { kind: "cover", url: picture(s) } : null,
+        progress: live ? null : { pos: position(a, playing, now), dur: a.media_duration, live: playing },
+        controls,
+      };
+    }
+
+    _renderSpeaker() {
+      const at = Date.now();
+      const m = this._speakerModel(at);
+      if (m) m.at = at;
+      this.toggleAttribute("hidden", !m);
+      this.style.display = m ? "" : "none";
+      this._model = m;
+      if (!m) {
+        this._setMenu(false);
+        return this._stopTimer();
+      }
+      const e = this._el, c = this._config;
+      const a = this._state(c.entity).attributes;
+      const p = this._platform();
+      e.qtog.hidden = !c.queue || !p;
+      e.ftog.hidden = !c.favourites || !(p === "music_assistant" || (p === "sonos" && this._sonosFavs().length));
+      e.pwr.hidden = true;
+      e.source.textContent = "";
+      this._paintGroup();
+
+      const track = JSON.stringify([a.media_content_id, a.media_title, a.queue_position, a.source]);
+      if (track !== this._track) {
+        this._track = track;
+        if (this._sList === "queue") this._loadQueue();
+        else this._paintSpeakerList();
+      }
+      const key = JSON.stringify([m.idle, m.title, m.sub, m.art, m.progress?.dur, m.progress?.live,
+        m.controls.map((x) => [x.icon, x.label])]);
+      if (key !== this._key) {
+        this._key = key;
+        this._paint(m);
+      }
+      this._tick();
+      if (m.progress?.live) this._startTimer();
+      else this._stopTimer();
+    }
+
+    _members() {
+      const id = this._config.entity;
+      return (this._state(id)?.attributes.group_members ?? []).filter((m) => m !== id);
+    }
+
+    _paintGroup() {
+      const e = this._el, c = this._config;
+      const name = c.name ?? this._state(c.entity)?.attributes.friendly_name ?? "";
+      const can = c.group.length > 0 && !!((this._state(c.entity)?.attributes.supported_features ?? 0) & GROUPING);
+      const n = this._members().length;
+      e.grp.hidden = !can;
+      e.name.hidden = can;
+      e.name.textContent = name;
+      e.gname.textContent = n ? `${name} +${n}` : name;
+      if (!can) this._setMenu(false);
+      else if (!e.menu.hidden) this._paintMenu();
+    }
+
+    _setMenu(open) {
+      const e = this._el;
+      if (!e || e.menu.hidden === !open) return;
+      e.menu.hidden = !open;
+      e.scrim.hidden = !open;
+      e.grp.setAttribute("aria-expanded", String(open));
+      if (open) this._paintMenu();
+    }
+
+    _paintMenu() {
+      const c = this._config;
+      const on = new Set(this._members());
+      const rows = [{ entity: c.entity, name: c.name }, ...c.group].map((g) => {
+        const s = this._state(g.entity);
+        const own = g.entity === c.entity;
+        const checked = own || on.has(g.entity);
+        const off = own || !s || GONE.has(s.state);
+        return `<button class="mi${checked ? " on" : ""}" type="button" role="menuitemcheckbox" aria-checked="${checked}" data-id="${esc(g.entity)}"${off ? " disabled" : ""}>
+          <span class="box">${checked ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</span>
+          <span class="mn">${esc(g.name ?? s?.attributes.friendly_name ?? g.entity)}</span>${own ? '<span class="mnote">this speaker</span>' : ""}</button>`;
+      });
+      this._el.menu.innerHTML = `<div class="mh">Play on</div>${rows.join("")}`;
+    }
+
+    _toggleMember(id) {
+      if (this._members().includes(id)) this._hass.callService("media_player", "unjoin", { entity_id: id });
+      else this._hass.callService("media_player", "join", { entity_id: this._config.entity, group_members: [id] });
+    }
+
+    _setList(list) {
+      this._sList = list;
+      this._scrolled = false;
+      this._setMenu(false);
+      if (list === "queue") this._loadQueue();
+      if (list === "favs") this._loadFavs();
+      this._paintSpeakerList();
+    }
+
+    async _respond(domain, service, data, entity) {
+      const r = await this._hass.callWS({ type: "call_service", domain, service, service_data: data,
+        ...(entity ? { target: { entity_id: entity } } : {}), return_response: true });
+      return r?.response;
+    }
+
+    async _loadQueue() {
+      const id = this._config.entity;
+      const p = this._platform();
+      try {
+        if (p === "sonos") {
+          const r = await this._respond("sonos", "get_queue", {}, id);
+          const pos = this._state(id)?.attributes.queue_position;
+          this._queue = (r?.[id] ?? []).map((q, n) => ({
+            title: q.media_title ?? q.media_content_id, sub: [q.media_artist, q.media_album_name].filter(Boolean).join(" · "),
+            cur: n === pos, play: true,
+          }));
+        } else if (p === "music_assistant") {
+          const r = (await this._respond("music_assistant", "get_queue", { limit: 100 }, id))?.[id];
+          // Music Assistant can't jump to a queue item from Home Assistant, so its rows only show the queue.
+          this._queue = (r?.queue_items ?? []).map((q, n) => ({
+            title: q.name ?? q.media_item?.name, art: q.media_item?.image, dur: q.duration, cur: n === r.current_index, play: false,
+          }));
+        }
+        this._qError = false;
+      } catch (_) {
+        this._qError = true;
+      }
+      this._paintSpeakerList();
+    }
+
+    _sonosFavs() {
+      return (this._state(this._config.entity)?.attributes.source_list ?? []).filter((s) => !NOT_FAVOURITES.has(s));
+    }
+
+    async _loadFavs() {
+      const c = this._config;
+      if (this._platform() === "sonos") {
+        this._favs = this._sonosFavs().map((name) => ({ title: name, source: name }));
+        return this._paintSpeakerList();
+      }
+      if (this._favs && Date.now() - this._favsAt < FAV_TTL_MS) return;
+      try {
+        const entry = c.music_assistant ?? (await this._hass.callWS({ type: "config/entity_registry/get", entity_id: c.entity })).config_entry_id;
+        const lists = await Promise.all(c.favourite_types.map((t) =>
+          this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: t, favorite: true, limit: 50 })));
+        this._favs = lists.flatMap((r) => r?.items ?? []).map((i) => ({
+          title: i.name, sub: i.media_type === "radio" ? "Radio" : i.media_type === "playlist" ? "Playlist" : "", art: i.image, uri: i.uri, type: i.media_type,
+        }));
+        this._favsAt = Date.now();
+        this._fError = false;
+      } catch (_) {
+        this._fError = true;
+      }
+      this._paintSpeakerList();
+    }
+
+    _playQueue(n) {
+      this._hass.callService("sonos", "play_queue", { entity_id: this._config.entity, queue_position: n });
+    }
+
+    _playFavourite(n) {
+      const f = this._favs?.[n];
+      if (!f) return;
+      const id = this._config.entity;
+      if (f.source) this._hass.callService("media_player", "select_source", { entity_id: id, source: f.source });
+      else this._hass.callService("music_assistant", "play_media", { entity_id: id, media_id: f.uri, media_type: f.type });
+    }
+
+    _paintSpeakerList() {
+      const e = this._el;
+      if (!e) return;
+      for (const t of [e.qtog, e.ftog]) {
+        const on = this._sList === t.dataset.list;
+        t.setAttribute("aria-expanded", String(on));
+        t.classList.toggle("on", on);
+        t.querySelector("ha-icon").setAttribute("icon", on ? "mdi:chevron-up" : "mdi:chevron-down");
+      }
+      e.channels.hidden = !this._sList;
+      if (!this._sList) return;
+      const q = this._sList === "queue";
+      const items = q ? this._queue : this._favs;
+      const what = q ? "queue" : "favourites";
+      const a = this._state(this._config.entity)?.attributes ?? {};
+      let html;
+      if (!items) html = `<div class="msg">${(q ? this._qError : this._fError) ? `Couldn't load the ${what}.` : "Loading…"}</div>`;
+      else if (!items.length) html = `<div class="msg">${q ? "Nothing queued." : "No favourites."}</div>`;
+      else html = items.map((it, n) => {
+        const cur = q ? it.cur : it.uri ? it.uri === a.media_content_id : it.source === a.source;
+        const art = it.art ? `<img class="cl art" src="${esc(it.art)}" alt="">` : `<span class="cl num">${q ? n + 1 : ""}</span>`;
+        const body = `${art}<span class="ci"><span class="title">${esc(it.title)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ""}</span>${it.dur ? `<span class="dur">${duration(it.dur)}</span>` : ""}`;
+        return q && !it.play
+          ? `<div class="ch${cur ? " cur" : ""}" role="listitem">${body}</div>`
+          : `<button class="ch${cur ? " cur" : ""}" type="button" role="listitem" ${q ? `data-q="${n}"` : `data-fav="${n}"`} aria-label="Play ${esc(it.title)}">${body}</button>`;
+      }).join("");
+      const top = e.list.scrollTop;
+      e.list.innerHTML = html;
+      if (!this._scrolled && items?.length) {
+        const cur = e.list.querySelector(".ch.cur");
+        if (cur) e.list.scrollTop = cur.offsetTop - e.list.offsetTop;
+        this._scrolled = true;
+      } else e.list.scrollTop = top;
+    }
+
     _render() {
       if (!this._config || !this.shadowRoot) return;
+      if (this._speaker) return this._renderSpeaker();
       const at = Date.now();
       const m = this._merge(at);
       if (m) m.at = at;
@@ -468,9 +766,16 @@
       const url = (u) => `url("${u}")`;
       e.backdrop.style.backgroundImage = a && (a.kind === "backdrop" || a.kind === "poster") ? url(a.url) : "";
       e.backdrop.classList.toggle("poster", a?.kind === "poster");
-      e.blurred.style.backgroundImage = a && (a.kind === "logo" || a.kind === "tile") ? url(a.url) : "";
+      e.blurred.style.backgroundImage = a && (a.kind === "logo" || a.kind === "tile" || a.kind === "cover") ? url(a.url) : "";
       e.logo.style.backgroundImage = a && (a.kind === "logo" || a.kind === "tile") ? url(a.url) : "";
       e.logo.classList.toggle("tile", a?.kind === "tile");
+      e.cover.hidden = !this._speaker;
+      e.cover.style.backgroundImage = a?.kind === "cover" ? url(a.url) : "";
+      e.card.classList.toggle("idle", !!m.idle);
+      e.itext.hidden = !m.idle;
+      e.ititle.textContent = m.idle ? m.title : "";
+      e.isub.textContent = m.idle ? m.sub : "";
+      e.isub.hidden = !(m.idle && m.sub);
 
       const file = this._config.ratings && m.rating ? ratingFile(m.rating) : null;
       e.badge.hidden = !file;
@@ -565,7 +870,7 @@
 
     _paintList() {
       const e = this._el;
-      if (!e) return;
+      if (!e || this._speaker) return;
       e.channels.hidden = !this._open || !this._channelsCfg;
       e.tog.setAttribute("aria-expanded", String(this._open));
       e.tog.querySelector("ha-icon").setAttribute("icon", this._open ? "mdi:chevron-up" : "mdi:chevron-down");
@@ -634,7 +939,41 @@
     .channels { margin-top: 16px; }
     .list { display: grid; gap: 8px; max-height: calc(var(--emc-rows, 4) * 72px - 8px); overflow-y: auto;
             overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--secondary-text-color) transparent; }
-    .ch { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%;
+    /* Speaker mode: the name opens "Play on", Queue and Favourites sit beside it */
+    .heading { position: relative; }
+    .heading .grp { border: 0; background: none; padding: 0; height: 32px; display: flex; align-items: center; gap: 2px; margin-right: 16px;
+                    cursor: pointer; font: inherit; font-size: 16px; font-weight: 600; color: var(--primary-text-color);
+                    min-width: 0; white-space: nowrap; --mdc-icon-size: 18px; }
+    .heading .tog[data-list]:not([hidden]) ~ .tog[data-list] { margin-left: 16px; }
+    .heading .tog.on { color: var(--primary-text-color); }
+    .heading .grp:focus-visible, .mi:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .menu { position: absolute; z-index: 5; top: 36px; left: -8px; width: 248px; display: grid; gap: 4px; padding: 8px;
+            background: var(--popupBG, var(--secondary-background-color)); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+    .menu .mh { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary-text-color); padding: 4px 8px; }
+    .mi { height: 40px; border: 0; border-radius: 12px; padding: 0 8px; display: flex; align-items: center; gap: 8px; background: transparent;
+          color: var(--primary-text-color); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+    .mi.on { background: var(--gray100, rgba(127, 127, 127, 0.15)); }
+    .mi[disabled] { cursor: default; }
+    .mi .box { width: 20px; height: 20px; flex: none; border-radius: 6px; display: grid; place-items: center;
+               background: var(--gray100, rgba(127, 127, 127, 0.25)); color: #1a1a1a; --mdc-icon-size: 16px; }
+    .mi.on .box { background: rgb(201, 126, 11); }
+    .mi .mn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mi .mnote { font-size: 11px; color: var(--secondary-text-color); }
+    .scrim { position: fixed; inset: 0; z-index: 4; border: 0; padding: 0; background: transparent; cursor: default; }
+    .hero.spkmode { flex-direction: row; align-items: flex-end; gap: 16px; }
+    .hero.spkmode .text { flex: 1; }
+    .hero.spkmode .blurred { background-size: cover; background-position: center; }
+    .cover { position: relative; z-index: 1; width: 88px; height: 88px; flex: none; border-radius: 12px;
+             background: var(--gray100, rgba(127, 127, 127, 0.25)) center / cover no-repeat; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+    ha-card.idle { padding-top: 16px; }
+    ha-card.idle .hero { display: none; }
+    .itext { flex: 1; min-width: 0; }
+    .ititle { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .isub { font-size: 12.5px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch .cl.art { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; justify-self: center; }
+    .ch .dur { font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+    div.ch { cursor: default; }
+    .ch { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
           background: var(--popupBG, var(--secondary-background-color)); border: 0; border-radius: 16px; padding: 8px 12px;
           color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .ch.cur { box-shadow: inset 0 0 0 2px rgb(201, 126, 11); }
@@ -684,7 +1023,7 @@
     /* The discs and power, or (after the speaker disc) the volume line; the speaker stays put at the right. */
     .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 32px; }
     .controls { display: flex; gap: 8px; flex: none; }
-    .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr { display: none; }
+    .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr, .row.vol .itext { display: none; }
     .disc {
       width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
       display: grid; place-items: center;
