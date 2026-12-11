@@ -59,6 +59,7 @@
  *   music_assistant_player: media_player.kitchen_ma  # the speaker's Music Assistant player, when entity is the Sonos one:
  *                                       #   its favourites are listed first and played through it, and its queue shows while it plays
  *   music_assistant: 01ABC...           # Music Assistant config entry, if the card can't look it up
+ *   music_assistant_url: https://mass.example.com  # Music Assistant over HTTPS, for queue and favourite artwork
  *   favourite_types:                    # Music Assistant favourites to list
  *     - radio
  *     - playlist
@@ -66,7 +67,7 @@
  */
 
 (() => {
-  const VERSION = "0.6.2";
+  const VERSION = "0.6.3";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -633,6 +634,19 @@
     }
 
     // The Music Assistant player for this speaker: `music_assistant_player`, or the entity itself if it is one.
+    // Music Assistant artwork as small thumbnails, from music_assistant_url when set. Without it an
+    // http image on an https page is dropped, since the browser blocks it.
+    _maArt(u) {
+      if (!u) return null;
+      let x;
+      try { x = new URL(u); } catch (_) { return u; }
+      if (x.pathname.startsWith("/imageproxy/")) {
+        x.searchParams.set("size", "80");
+        if (this._config.music_assistant_url) x = new URL(x.pathname + x.search, this._config.music_assistant_url);
+      }
+      return x.protocol === "http:" && location.protocol === "https:" ? null : x.href;
+    }
+
     _maId() {
       return this._config.music_assistant_player ?? (this._platform() === "music_assistant" ? this._config.entity : null);
     }
@@ -653,7 +667,8 @@
           const r = (await this._respond("music_assistant", "get_queue", { limit: 100 }, ma))?.[ma];
           // Music Assistant can't jump to a queue item from Home Assistant, so its rows only show the queue.
           this._queue = (r?.queue_items ?? []).map((q, n) => ({
-            title: q.name ?? q.media_item?.name, art: q.media_item?.image, dur: q.duration, cur: n === r.current_index, play: false,
+            title: q.media_item?.name || q.name, sub: (q.media_item?.artists ?? []).map((x) => x.name).join(", "),
+            art: this._maArt(q.media_item?.image), dur: q.duration, cur: n === r.current_index, play: false,
           }));
         }
         this._qError = false;
@@ -679,7 +694,7 @@
           const lists = await Promise.all(c.favourite_types.map((t) =>
             this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: t, favorite: true, limit: 50 })));
           this._maFavs = lists.flatMap((r) => r?.items ?? []).map((i) => ({
-            title: i.name, sub: i.media_type === "radio" ? "Radio" : i.media_type === "playlist" ? "Playlist" : "", art: i.image, uri: i.uri, type: i.media_type,
+            title: i.name, sub: i.media_type === "radio" ? "Radio" : i.media_type === "playlist" ? "Playlist" : "", art: this._maArt(i.image), uri: i.uri, type: i.media_type,
           }));
           this._favsAt = Date.now();
           this._fError = false;
@@ -724,7 +739,7 @@
       else if (!items.length) html = `<div class="msg">${q ? "Nothing queued." : "No favourites."}</div>`;
       else html = items.map((it, n) => {
         const cur = q ? it.cur : it.uri ? it.uri === maA.media_content_id : it.source === a.source;
-        const art = it.art ? `<img class="cl art" src="${esc(it.art)}" alt="">` : `<span class="cl num">${q ? n + 1 : ""}</span>`;
+        const art = it.art ? `<img class="cl art" src="${esc(it.art)}" alt="" loading="lazy">` : `<span class="cl num">${q ? n + 1 : ""}</span>`;
         const body = `${art}<span class="ci"><span class="title">${esc(it.title)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ""}</span>${it.dur ? `<span class="dur">${duration(it.dur)}</span>` : ""}`;
         return q && !it.play
           ? `<div class="ch${cur ? " cur" : ""}" role="listitem">${body}</div>`

@@ -120,6 +120,7 @@ Queue and Favourites appear only for Sonos and Music Assistant players, which th
 | `favourite_types` | `[radio, playlist]` | Music Assistant library types to list as favourites. |
 | `music_assistant_player` | none | For a Sonos speaker that Music Assistant also plays to: the speaker's Music Assistant player. Its library favourites come first in Favourites and play through Music Assistant; the Sonos favourites follow. While it plays, Queue shows its queue instead of the Sonos one. The card still follows the Sonos entity, so playback from the Sonos app or AirPlay shows too. |
 | `music_assistant` | looked up | The Music Assistant config entry ID. The card reads it from the entity registry if this is not set. |
+| `music_assistant_url` | none | Music Assistant's HTTPS address, e.g. `https://mass.example.com`. Queue and favourite artwork is loaded from it as 80px thumbnails. Music Assistant hands out `http://` image links, which a browser blocks on an `https://` dashboard, so without this the rows show numbers instead of artwork there. |
 | `rows` | `4` | List rows visible before the list scrolls. |
 | `idle` | `slim` | `slim` or `hide`. |
 | `volume`, `volume_idle`, `styles` | | As for a TV. `styles` also takes `list`, `item`, `menu` and `cover`; `styles.blur` defaults to blur 6, strength 60 for cover art. |

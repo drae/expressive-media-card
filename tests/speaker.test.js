@@ -130,16 +130,20 @@ const last = () => JSON.stringify(calls.at(-1));
   wsReply = (m) => {
     if (m.type === "config/entity_registry/get") return Promise.resolve({ config_entry_id: "ENTRY" });
     if (m.service === "get_queue") return Promise.resolve({ response: { [SP]: { current_index: 0, queue_items: [
-      { name: "BBC Radio 2", duration: null, media_item: { image: "https://img/r2.png" } }] } } });
+      { name: "BBC Radio 2", duration: null, media_item: { name: "BBC Radio 2", image: "https://img/r2.png" } },
+      { name: "Ana Ferreira - Northbound", duration: 200, media_item: { name: "Northbound", artists: [{ name: "Ana Ferreira" }],
+        image: "http://10.0.0.5:8095/imageproxy/abc?size=0" } }] } } });
     return Promise.resolve({ response: { items: m.service_data.media_type === "radio"
       ? [{ name: "BBC Radio 4", media_type: "radio", uri: "library://radio/3", image: "https://img/r4.png" }] : [] } });
   };
-  c = mk({ name: "Kitchen" });
+  c = mk({ name: "Kitchen", music_assistant_url: "https://mass.example.com" });
   click($(c, '.tog[data-list="queue"]'));
   await later();
   ok(ws[0].service_data.limit === 100, "MA queue asks for its items");
   rows = $$(c, ".channels .ch");
-  ok(rows.length === 1 && rows[0].tagName === "DIV" && rows[0].classList.contains("cur"), "MA queue shown, not tappable");
+  ok(rows.length === 2 && rows[0].tagName === "DIV" && rows[0].classList.contains("cur"), "MA queue shown, not tappable");
+  ok(rows[1].querySelector(".title").textContent === "Northbound" && rows[1].querySelector(".sub").textContent === "Ana Ferreira", "MA queue row: track title, artists below");
+  ok(rows[1].querySelector("img.art").getAttribute("src") === "https://mass.example.com/imageproxy/abc?size=80", "MA artwork: small thumbnail from music_assistant_url");
   click($(c, '.tog[data-list="favs"]'));
   await later();
   const lib = ws.filter((m) => m.service === "get_library");
