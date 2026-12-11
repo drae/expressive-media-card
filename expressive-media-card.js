@@ -66,13 +66,13 @@
  */
 
 (() => {
-  const VERSION = "0.6.1";
+  const VERSION = "0.6.2";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
   const US_TV = new Set(["TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"]);
   const BLUR_DEFAULTS = { blur: 40, zoom: 3, strength: 50 };
-  const SPEAKER_BLUR = { blur: 16, strength: 60 }; // cover art stays recognisable behind the tile
+  const SPEAKER_BLUR = { blur: 6, strength: 60 }; // cover art stays recognisable behind the tile
   const LOGO_PX = 56;
   const EPG_REFRESH_MS = 60000;
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel

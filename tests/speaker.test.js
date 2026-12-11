@@ -55,7 +55,7 @@ const last = () => JSON.stringify(calls.at(-1));
   ok(!$(c, ".cover").hidden && /token=a/.test($(c, ".cover").style.backgroundImage), "cover art tile");
   ok(/token=a/.test($(c, ".blurred").style.backgroundImage), "cover art blurred behind");
   ok($(c, ".hero").classList.contains("spkmode"), "hero laid out for a speaker");
-  ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "16px", "speaker art blurred lightly by default");
+  ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "6px", "speaker art blurred lightly by default");
   ok($$(c, ".controls .disc").map((b) => b.title).join() === "Previous,Pause,Next", "previous, pause, next");
   click($(c, '.disc[data-n="2"]'));
   ok(last() === JSON.stringify(["media_player", "media_next_track", { entity_id: SP }]), "next goes to the speaker");
