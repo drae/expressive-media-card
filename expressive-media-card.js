@@ -67,7 +67,7 @@
  */
 
 (() => {
-  const VERSION = "0.6.3";
+  const VERSION = "0.6.4";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -375,6 +375,13 @@
       return id ? this._hass?.states[id] : undefined;
     }
 
+    // A player's room for the Play on menu: its area (or its device's), else its friendly name.
+    _room(id) {
+      const h = this._hass, ent = h?.entities?.[id];
+      const area = ent?.area_id ?? h?.devices?.[ent?.device_id]?.area_id;
+      return h?.areas?.[area]?.name ?? this._state(id)?.attributes.friendly_name ?? id;
+    }
+
     // Everything the card shows, from the TV and whatever sits behind its current input.
     _merge(now) {
       const c = this._config;
@@ -601,14 +608,14 @@
     _paintMenu() {
       const c = this._config;
       const on = new Set(this._members());
-      const rows = [{ entity: c.entity, name: c.name }, ...c.group].map((g) => {
+      const rows = [{ entity: c.entity }, ...c.group].map((g) => {
         const s = this._state(g.entity);
         const own = g.entity === c.entity;
         const checked = own || on.has(g.entity);
         const off = own || !s || GONE.has(s.state);
         return `<button class="mi${checked ? " on" : ""}" type="button" role="menuitemcheckbox" aria-checked="${checked}" data-id="${esc(g.entity)}"${off ? " disabled" : ""}>
           <span class="box">${checked ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</span>
-          <span class="mn">${esc(g.name ?? s?.attributes.friendly_name ?? g.entity)}</span>${own ? '<span class="mnote">this speaker</span>' : ""}</button>`;
+          <span class="mn">${esc(g.name ?? this._room(g.entity))}</span>${own ? '<span class="mnote">this speaker</span>' : ""}</button>`;
       });
       this._el.menu.innerHTML = `<div class="mh">Play on</div>${rows.join("")}`;
     }

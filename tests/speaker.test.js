@@ -33,7 +33,9 @@ const reset = (p = "sonos") => {
 };
 const hass = () => ({
   states: { ...states },
-  entities: { [SP]: { entity_id: SP, platform } },
+  entities: { [SP]: { entity_id: SP, platform, device_id: "dev1" } },
+  devices: { dev1: { area_id: "kitchen" } },
+  areas: { kitchen: { area_id: "kitchen", name: "Kitchen" } },
   callService: (d, s, data) => calls.push([d, s, data]),
   callWS: (m) => { ws.push(m); return wsReply(m); },
 });
@@ -72,19 +74,21 @@ const last = () => JSON.stringify(calls.at(-1));
 
   // grouping
   reset();
-  c = mk({ name: "Kitchen", group: [DR, { entity: BR, name: "BR3" }] });
+  c = mk({ name: "Music", group: [DR, { entity: BR, name: "BR3" }] });
   ok(!$(c, ".grp").hidden && $(c, ".heading .name").hidden, "name opens Play on when grouping is configured");
-  ok($(c, ".gname").textContent === "Kitchen", "no count when alone");
+  ok($(c, ".gname").textContent === "Music", "no count when alone");
   click($(c, ".grp"));
   ok(!$(c, ".menu").hidden && !$(c, ".scrim").hidden, "menu opens");
   const items = $$(c, ".mi");
   ok(items.length === 3 && items[0].disabled && items[0].classList.contains("on"), "own speaker listed, ticked and fixed");
+  ok(items[0].querySelector(".mn").textContent === "Kitchen", "own speaker named by its room, not the card heading");
+  ok(items[1].querySelector(".mn").textContent === "Dining Room", "room without an area falls back to its friendly name");
   ok(items[2].disabled && items[2].textContent.includes("BR3"), "unavailable room can't be picked; name from config");
   click(items[1]);
   ok(last() === JSON.stringify(["media_player", "join", { entity_id: SP, group_members: [DR] }]), "ticking a room joins it");
   states[SP].attributes.group_members = [SP, DR];
   c.hass = hass();
-  ok($(c, ".gname").textContent === "Kitchen +1", "heading counts grouped rooms");
+  ok($(c, ".gname").textContent === "Music +1", "heading counts grouped rooms");
   click($$(c, ".mi")[1]);
   ok(last() === JSON.stringify(["media_player", "unjoin", { entity_id: DR }]), "unticking a room unjoins it");
   click($(c, ".scrim"));
