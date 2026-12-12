@@ -152,7 +152,7 @@ states = base();
 states[ATV] = { state: "playing", attributes: { media_title: "Sleepytime", media_series_title: "Bluey", media_season: 3, media_episode: 12,
   app_name: "Disney+", media_duration: 427, media_position: 100, media_position_updated_at: iso(0),
   entity_picture: "/api/media_player_proxy/media_player.atv?token=x" } };
-c = mk({ ...cfg, apple_tv: ATV });
+c = mk({ ...cfg, player: ATV, player_source: "Apple TV" });
 ok(text(c, ".title") === "Bluey" && text(c, ".sub") === "S3 E12 · Sleepytime", "Apple TV: series and episode");
 ok([...c.shadowRoot.querySelectorAll(".controls .disc ha-icon")].map((i) => i.icon).join() === "mdi:rewind-10,mdi:pause,mdi:fast-forward-30", "Apple TV: back, pause, forward");
 press(c, 2);
@@ -163,8 +163,28 @@ ok(last() === JSON.stringify(["media_player", "media_pause", { entity_id: ATV }]
 
 // Plex details win, Apple TV transport when both are there
 states[PLEX] = { state: "playing", attributes: { media_content_type: "movie", media_title: "Coyote vs. Acme (2026)", media_duration: 6175, media_position: 1, media_position_updated_at: iso(0) } };
-c = mk({ ...cfg, apple_tv: ATV });
+c = mk({ ...cfg, player: ATV, player_source: "Apple TV" });
 ok(text(c, ".title") === "Coyote vs. Acme" && c.shadowRoot.querySelectorAll(".controls .disc").length === 3, "Plex details with Apple TV transport");
+
+// AV receiver with a Cast box behind it, used on any source (no player_source)
+const AVR = "media_player.avr", BOX = "media_player.box";
+states = base();
+states[AVR] = { state: "on", attributes: { source: "CBL/SAT", media_title: "CBL/SAT", media_content_type: "channel", device_class: "receiver", volume_level: 0.5 } };
+states[BOX] = { state: "playing", attributes: { media_title: "NewsNight", media_artist: "CNN", app_name: "YouTube TV" } };
+let rc = mk({ entity: AVR, player: BOX });
+ok(text(rc, ".title") === "NewsNight" && text(rc, ".sub") === "CNN", "receiver: the box's programme and channel on any source");
+ok([...rc.shadowRoot.querySelectorAll(".controls .disc ha-icon")].map((i) => i.icon).join() === "mdi:pause", "receiver: pause the box (no seek without a position)");
+states[BOX].attributes = { media_title: "", media_artist: "", app_name: "YouTube TV" };
+rc.hass = hass();
+ok(text(rc, ".title") === "YouTube TV" && text(rc, ".sub") === "", "blank title falls back to the app name");
+states[BOX] = { state: "idle", attributes: { app_name: "YouTube TV" } };
+rc.hass = hass();
+ok(text(rc, ".title") === "YouTube TV", "box idle in an app: the app name, not the input");
+ok(![...rc.shadowRoot.querySelectorAll(".controls .disc ha-icon")].some((i) => /chevron/.test(i.icon)), "a receiver's \"channel\" input is not broadcast TV");
+states[BOX] = { state: "off", attributes: {} };
+rc.hass = hass();
+ok(text(rc, ".title") === "CBL/SAT", "box off: the receiver's input");
+rc.remove();
 
 // styles
 c = mk({ ...cfg, styles: { title: { size: 15 }, blur: { blur: 20, zoom: 2, strength: 70 } } });

@@ -3,7 +3,7 @@
 A "now playing" card for a TV that has other players behind its inputs. It shows one view whatever the source:
 
 - **Plex** (for example Infuse on an Apple TV): title, film year or season and episode, the wide backdrop, the age-rating symbol and progress.
-- **An Apple TV entity**, if you have one: its titles and artwork for other apps, plus skip back and forward.
+- **A player behind an input** (an Apple TV, a Cast box), if you have one: its titles and artwork, plus skip back and forward when it reports a position. Works with an AV receiver as the main entity too.
 - **Live TV**: the programme now and next from a guide sensor such as TVHeadend, with the channel logo blurred behind it and progress through the programme.
 - **A channel list** (optional): every channel's programme now and next, opened from "Channels" in the card's heading. Tap a channel to tune the TV to it.
 - **The TV's own apps**: the app's icon.
@@ -46,8 +46,8 @@ volume:
 | `entity` | required | The TV's `media_player`: volume, power, source and channel. |
 | `plex` | none | A Plex player that sits behind one of the TV's inputs. |
 | `plex_source` | `Apple TV` | The TV source the Plex player is behind. |
-| `apple_tv` | none | An Apple TV `media_player`. Used while the TV is on `apple_tv_source` and the Apple TV is playing or paused. |
-| `apple_tv_source` | `plex_source` | The TV source the Apple TV is on. |
+| `player` | none | A `media_player` behind one of the TV's inputs (Apple TV, Cast box). Used while it is playing or paused. |
+| `player_source` | none | The TV source the player is on. Omit to use the player on any source. |
 | `live_source` | `Live TV` | The TV source that means broadcast TV. |
 | `guide` | none | A sensor for the programme on now. Its attributes follow a TVHeadend EPG entry: `channelName`, `title`, `start`, `stop` (epoch seconds). It's used only when `channelName` matches the TV's channel and the times cover now. |
 | `guide_next` | none | A sensor for the programme after it, with `title` and `start`. |
@@ -64,8 +64,8 @@ volume:
 
 | The TV is on | Title | Second line | Artwork | Controls |
 | --- | --- | --- | --- | --- |
-| `plex_source`, Plex playing or paused | Film title, or the series | `Film · 2026`, or `S1 E2 · Episode` | Backdrop, else the poster | Play or pause, sent to the TV (HDMI-CEC). With an active Apple TV, its back / play-pause / forward. |
-| `apple_tv_source`, Apple TV playing or paused | Its title, or the series | Its episode, artist or app | Its artwork | Back 10 s, play or pause, forward 30 s |
+| `plex_source`, Plex playing or paused | Film title, or the series | `Film · 2026`, or `S1 E2 · Episode` | Backdrop, else the poster | Play or pause, sent to the TV (HDMI-CEC). With an active player, its transport. |
+| `player_source` (or any source), player playing or paused | Its title, or the series, else its app | Its episode, artist or app | Its artwork | Back 10 s and forward 30 s when it reports a position, play or pause |
 | `live_source` with a matching guide | Programme | `Next: Programme · 23:30` | Channel logo over a blurred, enlarged copy | Channel down, channel up |
 | `live_source` without one | Channel name | | | Channel down, channel up |
 | Any other source | Source name | | The TV's icon for the app, as a tile | Play-pause on the TV |

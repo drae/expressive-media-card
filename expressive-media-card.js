@@ -3,17 +3,18 @@
  * Copyright (c) 2026 Paul Owen
  * SPDX-License-Identifier: BSD-3-Clause
  *
- * A "now playing" card for a TV that has other players behind its inputs. It merges the TV
- * (e.g. LG webOS), a Plex player on one of its inputs (e.g. Infuse on an Apple TV), an optional
- * Apple TV entity and an optional TV guide sensor into one view: artwork or a blurred channel
- * logo behind the title, a progress line, transport discs and volume on expressive-slider-card.
+ * A "now playing" card for a TV or AV receiver that has other players behind its inputs. It merges
+ * the TV (e.g. LG webOS), a Plex player on one of its inputs (e.g. Infuse on an Apple TV), an
+ * optional player such as an Apple TV or a Cast box, and an optional TV guide sensor into one view:
+ * artwork or a blurred channel logo behind the title, a progress line, transport discs and volume
+ * on expressive-slider-card.
  *
  *   type: custom:expressive-media-card
- *   entity: media_player.lg_tv          # the TV: volume, power state, source, channel
+ *   entity: media_player.lg_tv          # the TV or receiver: volume, power state, source, channel
  *   plex: media_player.plex_infuse      # optional Plex player behind `plex_source`
  *   plex_source: Apple TV               # the TV source the Plex player sits behind
- *   apple_tv: media_player.apple_tv     # optional; used while the TV is on `apple_tv_source`
- *   apple_tv_source: Apple TV           # default: plex_source
+ *   player: media_player.apple_tv       # optional player behind an input (Apple TV, Cast box): its titles and transport
+ *   player_source: Apple TV             # the TV source the player is on; omit to use it on any source
  *   live_source: Live TV                # the TV source that means broadcast TV
  *   guide: sensor.tv_guide_now          # optional programme on now, as a TVHeadend EPG entry:
  *                                       #   attributes channelName, title, start, stop (epoch seconds)
@@ -67,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.6.4";
+  const VERSION = "0.7.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -204,7 +205,6 @@
       this._channelsCfg = config.channels ? { rows: 4, ...config.channels } : null;
       this._openKey = `expressive-media-card:channels:${config.entity}`;
       this._open = !!this._channelsCfg && storage.get(this._openKey) === "1";
-      this._config.apple_tv_source ??= this._config.plex_source;
       this._blur = { ...BLUR_DEFAULTS, ...flat(config.styles?.blur) };
       this._volumeConfig = merge(merge(VOLUME_DEFAULTS, { entity: config.entity }), config.volume ?? {});
       this._key = null;
@@ -389,8 +389,9 @@
       if (!tv || OFF.has(tv.state)) return null;
       const src = tv.attributes.source;
       const plex = this._state(c.plex);
-      const atv = this._state(c.apple_tv);
-      const atvActive = src === c.apple_tv_source && atv && ACTIVE.has(atv.state);
+      const atv = this._state(c.player);
+      const onPlayer = c.player_source == null || src === c.player_source;
+      const atvActive = onPlayer && atv && ACTIVE.has(atv.state);
 
       if (src === c.plex_source && plex && ACTIVE.has(plex.state)) {
         const a = plex.attributes;
@@ -414,8 +415,8 @@
         const playing = atv.state === "playing";
         const show = a.media_series_title || a.media_episode != null;
         return {
-          title: show ? a.media_series_title ?? a.media_title : a.media_title ?? a.app_name ?? src,
-          sub: show ? episodeLine(a) : a.media_artist ?? a.app_name ?? "",
+          title: (show ? a.media_series_title || a.media_title : a.media_title) || a.app_name || src,
+          sub: show ? episodeLine(a) : a.media_artist || (a.media_title ? a.app_name : "") || "",
           rating: null,
           art: picture(atv) ? { kind: "poster", url: picture(atv) } : null,
           progress: a.media_duration ? { pos: position(a, playing, now), dur: a.media_duration, live: playing } : null,
@@ -423,7 +424,9 @@
         };
       }
 
-      if (src === c.live_source || tv.attributes.media_content_type === "channel") {
+      // A receiver reports every input as a "channel"; only a TV's channel means broadcast TV.
+      const tuned = tv.attributes.media_content_type === "channel" && tv.attributes.device_class !== "receiver";
+      if (src === c.live_source || tuned) {
         const channel = tv.attributes.media_title ?? src;
         const g = this._guide(channel, now);
         const logo = this._logo(channel);
@@ -442,11 +445,12 @@
         };
       }
 
-      // A TV app (its icon), or an input with nothing behind it that we can read.
-      const icon = src === c.apple_tv_source ? null : picture(tv);
+      // A TV app (its icon), or an input with nothing behind it that we can read (the player's app, if it has one open).
+      const icon = onPlayer && atv ? null : picture(tv);
       const playing = tv.state === "playing", paused = tv.state === "paused";
+      const app = onPlayer && atv && !OFF.has(atv.state) ? atv.attributes.app_name : null;
       return {
-        title: src ?? tv.attributes.friendly_name,
+        title: app || src || tv.attributes.friendly_name,
         sub: "",
         rating: null,
         art: icon ? { kind: "tile", url: icon } : null,
@@ -481,7 +485,7 @@
     }
 
     _atvControls(atv) {
-      const id = this._config.apple_tv;
+      const id = this._config.player;
       const pos = position(atv.attributes, atv.state === "playing", Date.now());
       const seek = (d) => (pos == null ? null : { media_position: Math.max(0, Math.round(pos + d)) });
       const out = [];
@@ -777,7 +781,7 @@
       const tv = this._state(this._config.entity).attributes;
       this._el.source.textContent = tv.source ?? "";
       this._el.pwr.hidden = !(tv.supported_features & TURN_OFF);
-      const tuned = tv.source === this._config.live_source || tv.media_content_type === "channel" ? tv.media_title : null;
+      const tuned = tv.source === this._config.live_source || (tv.media_content_type === "channel" && tv.device_class !== "receiver") ? tv.media_title : null;
       if (tuned !== this._tuned) {
         this._tuned = tuned;
         this._paintList();
