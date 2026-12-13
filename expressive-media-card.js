@@ -68,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.8.0";
+  const VERSION = "0.8.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -991,7 +991,7 @@
     .heading .grp:focus-visible, .mi:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .menu { position: absolute; z-index: 5; top: 36px; left: -8px; width: 248px; display: grid; gap: 4px; padding: 8px;
             background: var(--popupBG, var(--secondary-background-color)); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
-    .menu .mh { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${SECONDARY}; padding: 4px 8px; }
+    .menu .mh { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${SECONDARY}; padding: 4px 8px; }
     .mi { height: 40px; border: 0; border-radius: 12px; padding: 0 8px; display: flex; align-items: center; gap: 8px; background: transparent;
           color: var(--primary-text-color); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
     .mi.on { background: var(--gray100, rgba(127, 127, 127, 0.15)); }
@@ -1000,7 +1000,7 @@
                background: var(--gray100, rgba(127, 127, 127, 0.25)); color: #1a1a1a; --mdc-icon-size: 16px; }
     .mi.on .box { background: rgb(214, 140, 70); }
     .mi .mn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mi .mnote { font-size: 11px; color: ${SECONDARY}; }
+    .mi .mnote { font-size: 12px; color: ${SECONDARY}; }
     .scrim { position: fixed; inset: 0; z-index: 4; border: 0; padding: 0; background: transparent; cursor: default; }
     .hero.spkmode { flex-direction: row; align-items: flex-end; gap: 16px; }
     .hero.spkmode .text { flex: 1; }
@@ -1013,7 +1013,7 @@
     .ititle { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .isub { font-size: 12px; font-weight: 500; color: ${SECONDARY}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ch .cl.art { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; justify-self: center; }
-    .ch .dur { font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+    .ch .dur { font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     div.ch { cursor: default; }
     .ch { box-sizing: border-box; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
           background: var(--popupBG, var(--secondary-background-color)); border: 0; border-radius: 16px; padding: 8px 12px;
@@ -1060,7 +1060,7 @@
     .progress { height: 4px; border-radius: 2px; background: var(--gray100, rgba(127, 127, 127, 0.25)); overflow: hidden; }
     .progress i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--primary-text-color); }
     .times { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px;
-             font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+             font-size: 12px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     [hidden] { display: none !important; }
     /* The discs and power, or (after the speaker disc) the volume line; the speaker stays put at the right. */
     .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 40px; }
