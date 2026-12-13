@@ -56,7 +56,7 @@ volume:
 | `channels` | none | The channel list. `epg` is a `rest_command` (or any service that returns a response) giving TVHeadend's `/api/epg/events/grid` JSON from now to a few hours ahead; `rows` (default `4`) is how many rows show before the list scrolls. The guide is fetched only while the list is open, and refreshed every minute. Whether it's open is remembered per device. |
 | `backdrop` | none | An `image` entity with wide artwork for the Plex item. Without it the Plex poster is cropped to fit. |
 | `ratings` | `/local/ratings/` | The folder of rating symbols. `false` hides the badge. |
-| `volume` | | Merged into the slider's config. The defaults hide its header and icon, make its card transparent, draw an 8px amber track, and make tap and double tap do nothing, so a stray tap can't switch the TV off. |
+| `volume` | | Merged into the slider's config. The defaults hide its header and icon, make its card transparent, draw an 8px track in the slider's own media colour (violet), and make tap and double tap do nothing, so a stray tap can't switch the TV off. |
 | `volume_idle` | `10` | Seconds without use before the volume line gives way to the discs again. `0` keeps it open until the speaker disc is tapped. |
 | `styles` | | See [Styles](#styles). |
 

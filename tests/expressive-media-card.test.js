@@ -52,7 +52,7 @@ const s = $(c, ".volume expressive-slider-card");
 ok(s && s.config.entity === TV && s.config.max === 25, "slider for the TV's volume with max 25");
 ok(s.config.tap_action.action === "none" && s.config.double_tap_action.action === "none", "slider tap and double tap do nothing");
 ok(s.config.styles.header.display === "none" && s.config.styles.card.background === "transparent", "slider header hidden, card transparent");
-ok(s.config.styles.track.color === "rgb(201, 126, 11)", "slider keeps the default amber");
+ok(s.config.styles.track.color === undefined, "slider keeps its own media colour");
 ok(s.config.icon === false && s.config.styles.track.height === 8, "volume is the thin 8px line with no pip");
 
 // Plex film playing behind the Apple TV input

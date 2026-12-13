@@ -68,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.7.2";
+  const VERSION = "0.7.3";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -92,7 +92,7 @@
     hold_action: { action: "more-info" },
     double_tap_action: { action: "none" },
     styles: { card: { background: "transparent" }, header: { display: "none" },
-      track: { color: "rgb(201, 126, 11)", height: 8, radius: 4, "inner-radius": 2, gap: 4 } },
+      track: { height: 8, radius: 4, "inner-radius": 2, gap: 4 } },
   };
 
   const TARGETS = {
