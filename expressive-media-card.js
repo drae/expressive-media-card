@@ -68,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.7.0";
+  const VERSION = "0.7.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -1061,14 +1061,14 @@
              font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     [hidden] { display: none !important; }
     /* The discs and power, or (after the speaker disc) the volume line; the speaker stays put at the right. */
-    .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 32px; }
+    .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 40px; }
     .controls { display: flex; gap: 8px; flex: none; }
     .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr, .row.vol .itext { display: none; }
     .disc {
-      width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
+      width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
       display: grid; place-items: center;
       background: var(--gray100, var(--card-background-color)); color: var(--primary-text-color);
-      --mdc-icon-size: 20px; transition: background-color 150ms;
+      --mdc-icon-size: 22px; transition: background-color 150ms;
     }
     .pwr, .spk { margin-left: auto; }
     .row:not(.vol) .pwr:not([hidden]) + .spk { margin-left: -8px; }
