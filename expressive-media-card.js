@@ -68,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.7.3";
+  const VERSION = "0.8.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -965,6 +965,8 @@
     }
   }
 
+  // Secondary text (subtitles, counts, notes): 70% of the text colour; the theme grey is kept for times and empty states.
+  const SECONDARY = "color-mix(in srgb, var(--primary-text-color) 70%, transparent)";
   const CSS = `
     /* flow-root stops the heading's -16px collapsing through the block, so it straddles the block's edge */
     :host { display: flow-root; }
@@ -972,7 +974,7 @@
     .heading { display: flex; align-items: center; height: 32px; margin: -16px 0 6px; min-width: 0; }
     .heading .name { margin: 0 8px 0 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .heading .hl { flex: 1; }
-    .heading .source, .heading .tog { font-size: 12.5px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; }
+    .heading .source, .heading .tog { font-size: 12px; font-weight: 500; color: ${SECONDARY}; white-space: nowrap; }
     .heading .tog { border: 0; background: none; padding: 0; height: 32px; display: flex; align-items: center; gap: 2px;
                     cursor: pointer; font-family: inherit; --mdc-icon-size: 18px; }
     .heading .tog:focus-visible, .ch:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -989,7 +991,7 @@
     .heading .grp:focus-visible, .mi:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .menu { position: absolute; z-index: 5; top: 36px; left: -8px; width: 248px; display: grid; gap: 4px; padding: 8px;
             background: var(--popupBG, var(--secondary-background-color)); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
-    .menu .mh { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary-text-color); padding: 4px 8px; }
+    .menu .mh { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${SECONDARY}; padding: 4px 8px; }
     .mi { height: 40px; border: 0; border-radius: 12px; padding: 0 8px; display: flex; align-items: center; gap: 8px; background: transparent;
           color: var(--primary-text-color); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
     .mi.on { background: var(--gray100, rgba(127, 127, 127, 0.15)); }
@@ -998,7 +1000,7 @@
                background: var(--gray100, rgba(127, 127, 127, 0.25)); color: #1a1a1a; --mdc-icon-size: 16px; }
     .mi.on .box { background: rgb(214, 140, 70); }
     .mi .mn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mi .mnote { font-size: 11px; color: var(--secondary-text-color); }
+    .mi .mnote { font-size: 11px; color: ${SECONDARY}; }
     .scrim { position: fixed; inset: 0; z-index: 4; border: 0; padding: 0; background: transparent; cursor: default; }
     .hero.spkmode { flex-direction: row; align-items: flex-end; gap: 16px; }
     .hero.spkmode .text { flex: 1; }
@@ -1009,7 +1011,7 @@
     ha-card.idle .hero { display: none; }
     .itext { flex: 1; min-width: 0; }
     .ititle { font-size: 14px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .isub { font-size: 12.5px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .isub { font-size: 12px; font-weight: 500; color: ${SECONDARY}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ch .cl.art { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; justify-self: center; }
     .ch .dur { font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
     div.ch { cursor: default; }
@@ -1018,11 +1020,11 @@
           color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .ch.cur { box-shadow: inset 0 0 0 2px rgb(214, 140, 70); }
     .ch .cl { width: 48px; height: 32px; object-fit: contain; }
-    .ch .num { display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: var(--secondary-text-color); }
+    .ch .num { display: grid; place-items: center; font-size: 12px; font-weight: 600; color: ${SECONDARY}; }
     .ch .ci { display: block; min-width: 0; }
     .ch .title, .ch .sub { display: block; }
     .ch .progress { display: block; margin-top: 8px; }
-    .msg { font-size: 12.5px; color: var(--secondary-text-color); padding: 8px 0; }
+    .msg { font-size: 12px; color: var(--secondary-text-color); padding: 8px 0; }
     ha-card {
       background: var(--popupBG, var(--secondary-background-color));
       border: none; box-shadow: none; border-radius: 16px; overflow: hidden;
@@ -1052,7 +1054,7 @@
     .text { position: relative; z-index: 1; min-width: 0; }
     .title { font-size: 14px; font-weight: 600; color: var(--primary-text-color);
              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sub { font-size: 12.5px; font-weight: 500; color: var(--secondary-text-color); margin-top: 2px;
+    .sub { font-size: 12px; font-weight: 500; color: ${SECONDARY}; margin-top: 2px;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .prog-wrap { margin-top: 8px; }
     .progress { height: 4px; border-radius: 2px; background: var(--gray100, rgba(127, 127, 127, 0.25)); overflow: hidden; }
