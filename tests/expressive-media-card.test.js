@@ -209,6 +209,21 @@ ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "40px" && $(c, ".hero"
   ok($(c, ".logo").style.backgroundImage.includes("u2.png"), "logo follows a channel change at once");
   ok($(c, ".heading").hidden, "no heading without name");
 
+  // a live TV app on the player: channel name as the artist, no artwork
+  states = base();
+  states[TV] = { state: "on", attributes: { source: "CBL/SAT", device_class: "receiver", media_content_type: "channel", media_title: "CBL/SAT" } };
+  states[ATV] = { state: "playing", attributes: { app_name: "YouTube TV", media_title: "World News Tonight", media_artist: "BBC TWO HD", media_duration: 48661, media_position: 47762, media_position_updated_at: iso(0) } };
+  c = mk({ ...cfg, player: ATV, player_source: "CBL/SAT" });
+  await later();
+  ok($(c, ".logo").style.backgroundImage.includes("u2.png"), "player: channel logo from its artist");
+  ok(text(c, ".title") === "World News Tonight" && text(c, ".sub") === "BBC TWO HD", "player channel: programme, then channel");
+  ok($(c, ".prog-wrap").hidden, "player channel: no progress line");
+  states[ATV].attributes.media_artist = "Some YouTuber";
+  c.hass = hass();
+  ok(!$(c, ".logo").style.backgroundImage && text(c, ".sub") === "Some YouTuber", "player: unknown artist keeps the player view");
+  states = base();
+  states[TV] = { state: "on", attributes: { source: "Live TV", media_title: "BBC TWO HD", media_content_type: "channel" } };
+
   // heading and channel list
   const epgCalls = [];
   const t = Math.floor(Date.now() / 1000);

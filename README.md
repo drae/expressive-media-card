@@ -19,7 +19,7 @@ It is a single plain JavaScript file with no dependencies.
 ## Installation
 
 1. Load `expressive-slider-card.js` and `expressive-media-card.js` as dashboard resources of type **JavaScript module**.
-2. For channel logos, put the PNGs in a folder under `/config/www` (default `/local/tv-logos/`) with a `channels.json` that lists every TV channel: `{"channels": [{"uuid": "…", "number": 101, "name": "BBC ONE Lon HD", "logo": "….png"}]}`. The names must match the TV's channel names. Channels with `"logo": null` show their number.
+2. For channel logos, put the PNGs in a folder under `/config/www` (default `/local/tv-logos/`) with a `channels.json` that lists every TV channel: `{"channels": [{"uuid": "…", "number": 101, "name": "BBC ONE Lon HD", "logo": "….png"}]}`. The names must match the TV's channel names. Channels with `"logo": null` show their number. A logo can be any image, SVG included. Without TVHeadend, list just the channels you want logos for, by the name the TV or the player reports: `uuid` and `number` can be left out.
 3. For rating symbols, put the SVGs in a folder under `/config/www` (default `/local/ratings/`), named `BBFC_U.svg`, `BBFC_PG.svg`, `BBFC_12A.svg`, `BBFC_12.svg`, `BBFC_15.svg`, `BBFC_18.svg`, `TV-Y.svg`, `TV-Y7.svg`, `TV-G.svg`, `TV-PG.svg`, `TV-14.svg` and `TV-MA.svg`. Wikipedia has public-domain versions of all of them.
 
 ## Example
@@ -66,6 +66,7 @@ volume:
 | --- | --- | --- | --- | --- |
 | `plex_source`, Plex playing or paused | Film title, or the series | `Film · 2026`, or `S1 E2 · Episode` | Backdrop, else the poster | Play or pause, sent to the TV (HDMI-CEC). With an active player, its transport. |
 | `player_source` (or any source), player playing or paused | Its title, or the series, else its app | Its episode, artist or app | Its artwork | Back 10 s and forward 30 s when it reports a position, play or pause |
+| The same, with no artwork and an artist that names a channel in `channels.json` (live TV apps such as YouTube TV) | Programme | Channel name | Channel logo over a blurred, enlarged copy | The player's transport; no progress line |
 | `live_source` with a matching guide | Programme | `Next: Programme · 23:30` | Channel logo over a blurred, enlarged copy | Channel down, channel up |
 | `live_source` without one | Channel name | | | Channel down, channel up |
 | Any other source | Source name | | The TV's icon for the app, as a tile | Play-pause on the TV |

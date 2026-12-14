@@ -21,6 +21,7 @@
  *   guide_next: sensor.tv_guide_next    # optional programme after it: attributes title, start
  *   name: TV                            # optional block heading: name, a Channels toggle, and the TV's source
  *   logos: /local/tv-logos/             # folder with channels.json and the channel logos it names; false = none
+ *                                       #   also used for a player whose artist is a channel name (YouTube TV)
  *   channels:                           # optional now-and-next list of every channel, opened from the heading
  *     epg: rest_command.tvheadend_epg   # returns TVHeadend /api/epg/events/grid JSON for now to a few hours on
  *     rows: 4                           # rows visible before the list scrolls
@@ -68,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.8.2";
+  const VERSION = "0.8.3";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -414,6 +415,14 @@
         const a = atv.attributes;
         const playing = atv.state === "playing";
         const show = a.media_series_title || a.media_episode != null;
+        // A live TV app (e.g. YouTube TV on a Cast box) names the channel as the artist and sends no artwork.
+        const chLogo = picture(atv) ? null : this._logo(a.media_artist);
+        if (chLogo) {
+          return {
+            title: a.media_title || a.media_artist, sub: a.media_title ? a.media_artist : "", rating: null,
+            art: { kind: "logo", url: chLogo }, progress: null, controls: this._atvControls(atv),
+          };
+        }
         return {
           title: (show ? a.media_series_title || a.media_title : a.media_title) || a.app_name || src,
           sub: show ? episodeLine(a) : a.media_artist || (a.media_title ? a.app_name : "") || "",
