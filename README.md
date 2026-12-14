@@ -147,3 +147,7 @@ npm test
 ## Licence
 
 BSD 3-Clause. See [LICENSE](LICENSE).
+
+## Theme colour
+
+The "on" colour is `--expressive-on` (default rgb(214, 140, 70)); set `expressive-on` in the theme to change it.

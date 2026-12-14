@@ -68,7 +68,7 @@
  */
 
 (() => {
-  const VERSION = "0.8.1";
+  const VERSION = "0.8.2";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -998,7 +998,7 @@
     .mi[disabled] { cursor: default; }
     .mi .box { width: 20px; height: 20px; flex: none; border-radius: 6px; display: grid; place-items: center;
                background: var(--gray100, rgba(127, 127, 127, 0.25)); color: #1a1a1a; --mdc-icon-size: 16px; }
-    .mi.on .box { background: rgb(214, 140, 70); }
+    .mi.on .box { background: var(--expressive-on, rgb(214, 140, 70)); }
     .mi .mn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mi .mnote { font-size: 12px; color: ${SECONDARY}; }
     .scrim { position: fixed; inset: 0; z-index: 4; border: 0; padding: 0; background: transparent; cursor: default; }
@@ -1018,7 +1018,7 @@
     .ch { box-sizing: border-box; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
           background: var(--popupBG, var(--secondary-background-color)); border: 0; border-radius: 16px; padding: 8px 12px;
           color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    .ch.cur { box-shadow: inset 0 0 0 2px rgb(214, 140, 70); }
+    .ch.cur { box-shadow: inset 0 0 0 2px var(--expressive-on, rgb(214, 140, 70)); }
     .ch .cl { width: 48px; height: 32px; object-fit: contain; }
     .ch .num { display: grid; place-items: center; font-size: 12px; font-weight: 600; color: ${SECONDARY}; }
     .ch .ci { display: block; min-width: 0; }
@@ -1074,7 +1074,7 @@
     }
     .pwr, .spk { margin-left: auto; }
     .row:not(.vol) .pwr:not([hidden]) + .spk { margin-left: -8px; }
-    .row.vol .spk { background: rgb(214, 140, 70); }
+    .row.vol .spk { background: var(--expressive-on, rgb(214, 140, 70)); }
     .disc:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .volume { flex: 1; min-width: 0; }
   `;
