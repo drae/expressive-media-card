@@ -69,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.8.4";
+  const VERSION = "0.9.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -164,6 +164,8 @@
   // Plex gives "gb/PG"; the symbol files are BBFC_PG.svg and TV-14.svg.
   const ratingKey = (r) => (typeof r === "string" && r ? r.replace(/^[a-z]{2}\//i, "").trim() : null);
   const ratingFile = (r) => (BBFC.has(r) ? `BBFC_${r}.svg` : US_TV.has(r) ? `${r}.svg` : null);
+
+  const plain = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
   // Position of a player now, from its last report.
   const position = (a, playing, now) => {
@@ -418,9 +420,10 @@
         // A live TV app (e.g. YouTube TV on a Cast box) names the channel as the artist and sends no artwork.
         const chLogo = picture(atv) ? null : this._logo(a.media_artist);
         if (chLogo) {
+          const g = a.media_title ? this._guide(a.media_artist, now, a.media_title) : null;
           return {
-            title: a.media_title || a.media_artist, sub: a.media_title ? a.media_artist : "", rating: null,
-            art: { kind: "logo", url: chLogo }, progress: null, controls: this._atvControls(atv),
+            title: a.media_title || a.media_artist, sub: this._next(g) || (a.media_title ? a.media_artist : ""), rating: null,
+            art: { kind: "logo", url: chLogo }, progress: this._broadcast(g, now, atv), controls: this._atvControls(atv),
           };
         }
         return {
@@ -446,10 +449,10 @@
         if (!g) return { title: channel, sub: "", rating: null, art: logo ? { kind: "logo", url: logo } : null, progress: null, controls: chans };
         return {
           title: g.title,
-          sub: g.next ? `Next: ${g.next} · ${clock(g.nextStart)}` : "",
+          sub: this._next(g),
           rating: null,
           art: logo ? { kind: "logo", url: logo } : null,
-          progress: { pos: now / 1000 - g.start, dur: g.stop - g.start, live: true, clock: [clock(g.start), clock(g.stop)] },
+          progress: this._broadcast(g, now),
           controls: chans,
         };
       }
@@ -474,15 +477,36 @@
     }
 
     // Now and next from the guide sensors, when they describe the channel on screen and the times fit.
-    _guide(channel, now) {
+    // A player names its programme, which must match instead: it can be watched after it aired.
+    _guide(channel, now, title) {
       const g = this._state(this._config.guide);
       if (!g || OFF.has(g.state)) return null;
       const a = g.attributes;
       const t = now / 1000;
-      if (a.channelName !== channel || !(a.start <= t && t < a.stop)) return null;
+      const airing = a.start <= t && t < a.stop;
+      if (a.channelName !== channel || !(title ? a.stop > a.start && plain(a.title) === plain(title) : airing)) return null;
       const n = this._state(this._config.guide_next)?.attributes;
       const next = n && n.start >= a.stop && n.title ? n : null;
-      return { title: a.title, start: a.start, stop: a.stop, next: next?.title, nextStart: next?.start };
+      return { title: a.title, start: a.start, stop: a.stop, airing, next: next?.title, nextStart: next?.start };
+    }
+
+    _next(g) {
+      return g?.airing && g.next ? `Next: ${g.next} · ${clock(g.nextStart)}` : "";
+    }
+
+    // Progress through a guide programme. A live TV app's duration is the programme's end on the app's own
+    // timeline, so what is left of it gives the place in the programme even when it is watched late.
+    _broadcast(g, now, player) {
+      if (!g) return null;
+      const dur = g.stop - g.start;
+      if (player) {
+        const a = player.attributes, playing = player.state === "playing";
+        const at = position(a, playing, now);
+        const pos = at == null || !(a.media_duration > 0) ? null : dur - (a.media_duration - at);
+        if (pos != null && pos >= 0 && pos <= dur) return { pos, dur, live: playing };
+        if (!g.airing) return null;
+      }
+      return { pos: now / 1000 - g.start, dur, live: true, clock: [clock(g.start), clock(g.stop)] };
     }
 
     // Plex is driven through the TV's remote keys (HDMI-CEC), so pick play or pause from the Plex state.

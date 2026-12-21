@@ -218,6 +218,27 @@ ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "40px" && $(c, ".hero"
   ok($(c, ".logo").style.backgroundImage.includes("u2.png"), "player: channel logo from its artist");
   ok(text(c, ".title") === "World News Tonight" && text(c, ".sub") === "BBC TWO HD", "player channel: programme, then channel");
   ok($(c, ".prog-wrap").hidden, "player channel: no progress line");
+  // the same with a guide: the app's duration is the programme's end on its own timeline
+  const T0 = Math.floor(Date.now() / 1000);
+  const guide = (o) => { states["sensor.guide"] = { state: "x", attributes: { channelName: "BBC TWO HD", title: "World News: Tonight", start: T0 - 600, stop: T0 + 1200, ...o } };
+    states["sensor.next"] = { state: "y", attributes: { title: "Quiz", start: T0 + 1200 } }; c.hass = hass(); };
+  guide();
+  ok(text(c, ".sub").startsWith("Next: Quiz · ") && text(c, ".t0") === "15:01" && text(c, ".t1") === "30:00", "player channel with a guide: next, and the player's place in the programme " + text(c, ".t0"));
+  guide({ start: T0 - 7200, stop: T0 - 5400 });
+  ok(text(c, ".sub") === "BBC TWO HD" && text(c, ".t0") === "15:01" && !$(c, ".prog-wrap").hidden, "watched after it aired: progress, no next");
+  delete states[ATV].attributes.media_position;
+  guide({ start: T0 - 7200, stop: T0 - 5400 });
+  ok($(c, ".prog-wrap").hidden, "watched late with no position: no progress line");
+  guide();
+  ok(!$(c, ".prog-wrap").hidden && /^\d\d:\d\d$/.test(text(c, ".t0")) && $(c, ".bar, .progress i").style.width.startsWith("33"), "airing with no position: progress by the clock");
+  states[ATV].attributes.media_position = 10;
+  guide();
+  ok(/^33/.test($(c, ".progress i").style.width), "a position that can't be in the programme is ignored");
+  states[ATV].attributes.media_position = 47762;
+  guide({ title: "Something else" });
+  ok($(c, ".prog-wrap").hidden && text(c, ".sub") === "BBC TWO HD", "guide for another programme is not used");
+  guide({ channelName: "BBC ONE Lon HD" });
+  ok($(c, ".prog-wrap").hidden, "guide for another channel is not used");
   states[ATV].attributes.media_artist = "Some YouTuber";
   c.hass = hass();
   ok(!$(c, ".logo").style.backgroundImage && text(c, ".sub") === "Some YouTuber", "player: unknown artist keeps the player view");

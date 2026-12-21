@@ -49,7 +49,7 @@ volume:
 | `player` | none | A `media_player` behind one of the TV's inputs (Apple TV, Cast box). Used while it is playing or paused. |
 | `player_source` | none | The TV source the player is on. Omit to use the player on any source. |
 | `live_source` | `Live TV` | The TV source that means broadcast TV. |
-| `guide` | none | A sensor for the programme on now. Its attributes follow a TVHeadend EPG entry: `channelName`, `title`, `start`, `stop` (epoch seconds). It's used only when `channelName` matches the TV's channel and the times cover now. |
+| `guide` | none | A sensor for the programme on now. Its attributes follow a TVHeadend EPG entry: `channelName`, `title`, `start`, `stop` (epoch seconds). It's used only when `channelName` matches the TV's channel and the times cover now. For a live TV app on `player`, `title` must match the player's title instead, so a programme watched after it aired still gets its progress. |
 | `guide_next` | none | A sensor for the programme after it, with `title` and `start`. |
 | `name` | none | A heading above the card, in the style of a section heading: the name, a **Channels** toggle when `channels` is set, and the TV's current source on the right. |
 | `logos` | `/local/tv-logos/` | The folder with `channels.json` and the logos. `false` shows no logos. |
@@ -66,7 +66,7 @@ volume:
 | --- | --- | --- | --- | --- |
 | `plex_source`, Plex playing or paused | Film title, or the series | `Film · 2026`, or `S1 E2 · Episode` | Backdrop, else the poster | Play or pause, sent to the TV (HDMI-CEC). With an active player, its transport. |
 | `player_source` (or any source), player playing or paused | Its title, or the series, else its app | Its episode, artist or app | Its artwork | Back 10 s and forward 30 s when it reports a position, play or pause |
-| The same, with no artwork and an artist that names a channel in `channels.json` (live TV apps such as YouTube TV) | Programme | Channel name | Channel logo over a blurred, enlarged copy | The player's transport; no progress line |
+| The same, with no artwork and an artist that names a channel in `channels.json` (live TV apps such as YouTube TV) | Programme | `Next: Programme · 23:30` while it airs with a matching guide, else the channel name | Channel logo over a blurred, enlarged copy | The player's transport. A progress line only with a matching guide |
 | `live_source` with a matching guide | Programme | `Next: Programme · 23:30` | Channel logo over a blurred, enlarged copy | Channel down, channel up |
 | `live_source` without one | Channel name | | | Channel down, channel up |
 | Any other source | Source name | | The TV's icon for the app, as a tile | Play-pause on the TV |
