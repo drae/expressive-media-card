@@ -107,7 +107,7 @@ group:
 - **Play on**: when `group` is set and the speaker can group, its name in the heading opens a list of rooms. Tick a room to join it (`media_player.join`); untick it to let it go (`media_player.unjoin`). The heading reads `Kitchen +1` while one other room is joined.
 - **Queue**: Sonos lists its queue (`sonos.get_queue`), and tapping a track plays it (`sonos.play_queue`). Music Assistant lists its queue (`music_assistant.get_queue`) for viewing only, because Home Assistant can't jump to a queue item.
 - **Favourites**: Sonos lists its favourites from the speaker's sources (without Line-in and TV); tapping one selects it. Music Assistant lists the library favourites of `favourite_types` (`music_assistant.get_library`), and tapping one calls `music_assistant.play_media`.
-- **Idle**: with nothing playing, the card shrinks to a "Nothing playing" row. It keeps a resume disc for the last item and the heading with Favourites, so you can start something. With `idle: hide` the card hides instead.
+- **Idle**: with nothing playing, the card shrinks to a "Nothing playing" row. It keeps a resume disc for the last item (the station, for radio) and the heading with Favourites, so you can start something. With `idle: hide` the card hides instead.
 
 Queue and Favourites appear only for Sonos and Music Assistant players, which the card recognises by the entity's integration.
 

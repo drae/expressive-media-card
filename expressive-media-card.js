@@ -69,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.8.3";
+  const VERSION = "0.8.4";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -518,6 +518,25 @@
       return p === "sonos" || p === "music_assistant" ? p : null;
     }
 
+    // The radio station a speaker was on, or null for anything else. The title is only the song on air.
+    // Sonos gives the station as the channel; for Music Assistant only its queue has the name.
+    _station(a) {
+      if (a.media_channel) return a.media_channel;
+      const uri = a.media_content_id, ma = this._maId();
+      if (!ma || !/:\/\/radio\//.test(uri ?? "")) return null;
+      if (this._radio?.uri !== uri) {
+        const radio = this._radio = { uri, name: "radio" };
+        this._respond("music_assistant", "get_queue", {}, ma).then((r) => {
+          const item = r?.[ma]?.current_item;
+          const name = item?.media_item?.name ?? item?.name;
+          if (!name || this._radio !== radio) return;
+          radio.name = name;
+          this._renderSpeaker();
+        }).catch(() => {});
+      }
+      return this._radio.name;
+    }
+
     // What a speaker shows: its own track, or (idle) a slim "Nothing playing" row.
     _speakerModel(now) {
       const c = this._config;
@@ -529,7 +548,7 @@
         const resume = s.state !== "off" && (a.media_title || a.media_content_id);
         return {
           idle: true, title: "Nothing playing",
-          sub: resume ? `Resume ${a.media_title ?? ""}`.trim() : c.favourites && (this._maId() || this._sonosFavs().length) ? "Pick a favourite" : "",
+          sub: resume ? `Resume ${this._station(a) ?? a.media_title ?? ""}`.trim() : c.favourites && (this._maId() || this._sonosFavs().length) ? "Pick a favourite" : "",
           art: null, progress: null,
           controls: resume ? [{ icon: "mdi:play", label: "Resume", call: [c.entity, "media_play"] }] : [],
         };
@@ -1037,7 +1056,7 @@
     ha-card {
       background: var(--popupBG, var(--secondary-background-color));
       border: none; box-shadow: none; border-radius: 16px; overflow: hidden;
-      display: grid; gap: 16px; padding-bottom: 16px;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 16px;
     }
     .hero {
       position: relative; height: 160px; padding: 0 16px; overflow: hidden;
