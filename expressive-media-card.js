@@ -69,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.9.0";
+  const VERSION = "0.9.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -78,6 +78,7 @@
   const SPEAKER_BLUR = { blur: 6, strength: 60 }; // cover art stays recognisable behind the tile
   const LOGO_PX = 56;
   const EPG_REFRESH_MS = 60000;
+  const GUIDE_LAG_S = 180; // how long the next programme stands in for a guide that is late to move on
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel
   const TURN_OFF = 256; // MediaPlayerEntityFeature.TURN_OFF
   const PREVIOUS = 16, NEXT = 32, GROUPING = 524288; // MediaPlayerEntityFeature
@@ -484,9 +485,12 @@
       const a = g.attributes;
       const t = now / 1000;
       const airing = a.start <= t && t < a.stop;
+      const up = this._state(this._config.guide_next)?.attributes;
+      if (!title && a.channelName === channel && up?.title && up.start >= a.stop && up.start <= t && t < a.stop + GUIDE_LAG_S) {
+        return { title: up.title, start: up.start, stop: null, airing: true };
+      }
       if (a.channelName !== channel || !(title ? a.stop > a.start && plain(a.title) === plain(title) : airing)) return null;
-      const n = this._state(this._config.guide_next)?.attributes;
-      const next = n && n.start >= a.stop && n.title ? n : null;
+      const next = up && up.start >= a.stop && up.title ? up : null;
       return { title: a.title, start: a.start, stop: a.stop, airing, next: next?.title, nextStart: next?.start };
     }
 
@@ -498,6 +502,7 @@
     // timeline, so what is left of it gives the place in the programme even when it is watched late.
     _broadcast(g, now, player) {
       if (!g) return null;
+      if (g.stop == null) return { pos: 0, dur: 0, live: true, clock: [clock(g.start), ""] };
       const dur = g.stop - g.start;
       if (player) {
         const a = player.attributes, playing = player.state === "playing";

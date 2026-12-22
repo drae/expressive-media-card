@@ -50,7 +50,7 @@ volume:
 | `player_source` | none | The TV source the player is on. Omit to use the player on any source. |
 | `live_source` | `Live TV` | The TV source that means broadcast TV. |
 | `guide` | none | A sensor for the programme on now. Its attributes follow a TVHeadend EPG entry: `channelName`, `title`, `start`, `stop` (epoch seconds). It's used only when `channelName` matches the TV's channel and the times cover now. For a live TV app on `player`, `title` must match the player's title instead, so a programme watched after it aired still gets its progress. |
-| `guide_next` | none | A sensor for the programme after it, with `title` and `start`. |
+| `guide_next` | none | A sensor for the programme after it, with `title` and `start`. On live TV it takes over at its start time if `guide` is up to 3 minutes late to move on. |
 | `name` | none | A heading above the card, in the style of a section heading: the name, a **Channels** toggle when `channels` is set, and the TV's current source on the right. |
 | `logos` | `/local/tv-logos/` | The folder with `channels.json` and the logos. `false` shows no logos. |
 | `channels` | none | The channel list. `epg` is a `rest_command` (or any service that returns a response) giving TVHeadend's `/api/epg/events/grid` JSON from now to a few hours ahead; `rows` (default `4`) is how many rows show before the list scrolls. The guide is fetched only while the list is open, and refreshed every minute. Whether it's open is remembered per device. |

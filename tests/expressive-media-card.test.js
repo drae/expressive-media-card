@@ -130,7 +130,24 @@ c = mk();
 ok(text(c, ".title") === "The Graham Norton Show" && $(c, ".sub").hidden, "a next entry from before this programme is ignored");
 states["sensor.guide"].attributes.stop = t - 10;
 c = mk();
-ok(text(c, ".title") === "BBC ONE Lon HD", "ended programme: channel name until the guide updates");
+ok(text(c, ".title") === "BBC ONE Lon HD", "ended programme with no usable next: channel name");
+
+// the guide is late to move on: the next programme takes over at its start, without a new state
+{
+  const realNow = w.Date.now;
+  states["sensor.guide"].attributes.stop = t + 60;
+  states["sensor.next"].attributes.start = t + 60;
+  c = mk();
+  ok(text(c, ".title") === "The Graham Norton Show", "before the changeover: this programme");
+  w.Date.now = () => (t + 61) * 1000;
+  c._render();
+  ok(text(c, ".title") === "RuPaul's Drag Race UK" && $(c, ".sub").hidden, "changeover: the next programme takes over");
+  ok(!$(c, ".prog-wrap").hidden && /^\d\d:\d\d$/.test(text(c, ".t0")) && text(c, ".t1") === "" && $(c, ".progress i").style.width === "0%", "changeover: start time, no end time yet");
+  w.Date.now = () => (t + 60 + 181) * 1000;
+  c._render();
+  ok(text(c, ".title") === "BBC ONE Lon HD", "guide stuck: back to the channel name");
+  w.Date.now = realNow;
+}
 
 // a TV app: its icon as a tile, play/pause toggled on the TV
 states = base();
