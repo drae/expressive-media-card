@@ -69,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.10.0";
+  const VERSION = "0.10.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -736,16 +736,51 @@
         } else if (ma) {
           const r = (await this._respond("music_assistant", "get_queue", { limit: 100 }, ma))?.[ma];
           // Music Assistant can't jump to a queue item from Home Assistant, so its rows only show the queue.
-          this._queue = (r?.queue_items ?? []).map((q, n) => ({
+          const queue = this._queue = (r?.queue_items ?? []).map((q, n) => ({
             title: q.media_item?.name || q.name, sub: (q.media_item?.artists ?? []).map((x) => x.name).join(", "),
-            art: this._maArt(q.media_item?.image), dur: q.duration, cur: n === r.current_index, play: false,
+            art: this._maArt(q.media_item?.image ?? q.media_item?.album?.image), dur: q.duration, cur: n === r.current_index, play: false,
+            album: q.media_item?.album?.name, artist: q.media_item?.artists?.[0]?.name,
           }));
+          this._fillArt(queue, ma);
         }
         this._qError = false;
       } catch (_) {
         this._qError = true;
       }
       this._paintSpeakerList();
+    }
+
+    // Music Assistant only sends artwork for queued tracks it has matched to its library, which for a
+    // queue from Plex is the current and next one. The others take their album's: from another track of
+    // it in the queue, else from the library, asked once per album.
+    async _fillArt(queue, ma) {
+      const art = this._albumArt ??= new Map();
+      const key = (q) => (q.album && q.artist ? `${q.artist}\n${q.album}`.toLowerCase() : null);
+      const fill = () => { for (const q of queue) q.art ??= art.get(key(q)) ?? null; };
+      for (const q of queue) if (q.art && key(q)) art.set(key(q), q.art);
+      fill();
+      const missing = [...new Map(queue.filter((q) => !q.art && key(q) && !art.has(key(q))).map((q) => [key(q), q])).values()];
+      if (!missing.length) return;
+      let entry;
+      try { entry = await this._maEntry(ma); } catch (_) { return; }
+      const same = (x, y) => x?.toLowerCase() === y.toLowerCase();
+      const next = async () => {
+        for (let q; this._queue === queue && (q = missing.shift());) {
+          try {
+            const r = await this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: "album", search: q.album, limit: 25 });
+            const hit = (r?.items ?? []).find((i) => i.image && same(i.name, q.album) && (i.artists ?? []).some((x) => same(x.name, q.artist)));
+            art.set(key(q), this._maArt(hit?.image));
+          } catch (_) { continue; }
+          if (!art.get(key(q)) || this._queue !== queue) continue;
+          fill();
+          if (this._sList === "queue") this._paintSpeakerList();
+        }
+      };
+      await Promise.all([next(), next(), next(), next()]);
+    }
+
+    async _maEntry(ma) {
+      return this._config.music_assistant ?? (await this._hass.callWS({ type: "config/entity_registry/get", entity_id: ma })).config_entry_id;
     }
 
     _sonosFavs() {
@@ -760,7 +795,7 @@
       const ma = this._maId();
       if (ma && !(this._maFavs && Date.now() - this._favsAt < FAV_TTL_MS)) {
         try {
-          const entry = c.music_assistant ?? (await this._hass.callWS({ type: "config/entity_registry/get", entity_id: ma })).config_entry_id;
+          const entry = await this._maEntry(ma);
           const lists = await Promise.all(c.favourite_types.map((t) =>
             this._respond("music_assistant", "get_library", { config_entry_id: entry, media_type: t, favorite: true, limit: 50 })));
           this._maFavs = lists.flatMap((r) => r?.items ?? []).map((i) => ({

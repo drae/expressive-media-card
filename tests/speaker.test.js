@@ -168,6 +168,30 @@ const last = () => JSON.stringify(calls.at(-1));
   await later();
   ok(!ws.some((m) => m.type === "config/entity_registry/get") && ws.every((m) => m.service_data.config_entry_id === "GIVEN"), "music_assistant config entry used as given");
 
+  // Queue rows Music Assistant sends without artwork (Plex) take their album's
+  reset("music_assistant");
+  const tr = (name, artist, album, image = null) => ({ name, media_item: { name, image, artists: [{ name: artist }], album: album && { name: album, image: null } } });
+  wsReply = (m) => {
+    if (m.service === "get_queue") return Promise.resolve({ response: { [SP]: { current_index: 0, queue_items: [
+      tr("One", "Ana", "North", "https://img/north.png"), tr("Two", "Ana", "North"),
+      tr("Three", "Ben", "Hits"), tr("Four", "Ben", "Hits"), tr("Five", "Cat", "Gone"), tr("Six", "Dan", null)] } } });
+    return Promise.resolve({ response: { items: m.service_data.search === "Hits" ? [
+      { name: "Hits", image: "https://img/wrong.png", artists: [{ name: "Someone Else" }] },
+      { name: "Hits", image: "https://img/hits.png", artists: [{ name: "Ben" }] }] : [] } });
+  };
+  ws.length = 0;
+  c = mk({ name: "Kitchen", music_assistant: "GIVEN" });
+  click($(c, '.tog[data-list="queue"]'));
+  await later(5);
+  const arts = () => $$(c, ".channels .ch").map((r) => r.querySelector("img.art")?.getAttribute("src").split("/").pop() ?? r.querySelector(".num").textContent).join();
+  const asked = () => ws.filter((m) => m.service === "get_library").map((m) => m.service_data.search).join();
+  ok(arts() === "north.png,north.png,hits.png,hits.png,5,6", "queue artwork from the same album, then the library by artist; numbers when there is none");
+  ok(asked() === "Hits,Gone", "library asked once per missing album");
+  click($(c, '.tog[data-list="queue"]'));
+  click($(c, '.tog[data-list="queue"]'));
+  await later(5);
+  ok(asked() === "Hits,Gone" && arts().startsWith("north.png,north.png,hits.png"), "album artwork remembered when the queue loads again");
+
   // Sonos speaker with its Music Assistant player: MA favourites first, Sonos ones after; MA queue while MA plays
   const MA = "media_player.kitchen_ma";
   reset();
