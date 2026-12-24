@@ -69,7 +69,7 @@
  */
 
 (() => {
-  const VERSION = "0.9.1";
+  const VERSION = "0.10.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -673,7 +673,8 @@
         const s = this._state(g.entity);
         const own = g.entity === c.entity;
         const checked = own || on.has(g.entity);
-        const off = own || !s || GONE.has(s.state);
+        // Its own speaker can leave only while another room is there to keep the music.
+        const off = own ? !on.size : !s || GONE.has(s.state);
         return `<button class="mi${checked ? " on" : ""}" type="button" role="menuitemcheckbox" aria-checked="${checked}" data-id="${esc(g.entity)}"${off ? " disabled" : ""}>
           <span class="box">${checked ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</span>
           <span class="mn">${esc(g.name ?? this._room(g.entity))}</span>${own ? '<span class="mnote">this speaker</span>' : ""}</button>`;
@@ -682,7 +683,8 @@
     }
 
     _toggleMember(id) {
-      if (this._members().includes(id)) this._hass.callService("media_player", "unjoin", { entity_id: id });
+      // Unticking its own speaker hands the music to the rooms still joined: Sonos and Music Assistant both keep the queue going.
+      if (id === this._config.entity || this._members().includes(id)) this._hass.callService("media_player", "unjoin", { entity_id: id });
       else this._hass.callService("media_player", "join", { entity_id: this._config.entity, group_members: [id] });
     }
 

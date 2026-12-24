@@ -104,7 +104,7 @@ group:
 ```
 
 - **Now playing**: the cover art as a tile, with a blurred copy behind it. Below it are the title, artist and album, progress, and previous / play-pause / next. Live radio has no progress and no skip discs.
-- **Play on**: when `group` is set and the speaker can group, its name in the heading opens a list of rooms. Tick a room to join it (`media_player.join`); untick it to let it go (`media_player.unjoin`). The heading reads `Kitchen +1` while one other room is joined.
+- **Play on**: when `group` is set and the speaker can group, its name in the heading opens a list of rooms. Tick a room to join it (`media_player.join`); untick it to let it go (`media_player.unjoin`). To move the music, tick the other room, then untick this speaker: the music carries on there and this card goes idle. This speaker can be unticked only while another room is joined. The heading reads `Kitchen +1` while one other room is joined.
 - **Queue**: Sonos lists its queue (`sonos.get_queue`), and tapping a track plays it (`sonos.play_queue`). Music Assistant lists its queue (`music_assistant.get_queue`) for viewing only, because Home Assistant can't jump to a queue item.
 - **Favourites**: Sonos lists its favourites from the speaker's sources (without Line-in and TV); tapping one selects it. Music Assistant lists the library favourites of `favourite_types` (`music_assistant.get_library`), and tapping one calls `music_assistant.play_media`.
 - **Idle**: with nothing playing, the card shrinks to a "Nothing playing" row. It keeps a resume disc for the last item (the station, for radio) and the heading with Favourites, so you can start something. With `idle: hide` the card hides instead.
