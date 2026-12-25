@@ -256,6 +256,21 @@ ok($(c, ".hero").style.getPropertyValue("--emc-blur") === "40px" && $(c, ".hero"
   ok($(c, ".prog-wrap").hidden && text(c, ".sub") === "BBC TWO HD", "guide for another programme is not used");
   guide({ channelName: "BBC ONE Lon HD" });
   ok($(c, ".prog-wrap").hidden, "guide for another channel is not used");
+  // on demand: the app's own position, not one worked out from the guide, and adverts hold the bar
+  const od = { app_name: "YouTube TV", media_title: "The Holiday", media_artist: "BBC TWO HD", media_duration: 7636.276, media_position: 1475, media_position_updated_at: iso(0) };
+  states[ATV] = { state: "paused", attributes: od };
+  guide({ title: "The Holiday", start: T0 - 8000, stop: T0 + 700 });
+  ok(text(c, ".t0") === "24:35" && text(c, ".t1") === "2:07:16" && text(c, ".sub") === "BBC TWO HD", "on demand: its own progress, channel instead of next " + text(c, ".t0") + " " + text(c, ".t1"));
+  states[ATV] = { state: "playing", attributes: { ...od, media_duration: 15.041, media_position: 1.5 } };
+  c.hass = hass();
+  ok(text(c, ".t0") === "24:35" && text(c, ".t1") === "2:07:16", "an advert holds the programme's progress");
+  states[ATV] = { state: "playing", attributes: { ...od, media_title: "Another", media_duration: 15.041, media_position: 1.5 } };
+  c.hass = hass();
+  ok($(c, ".prog-wrap").hidden, "an advert before another programme shows no progress");
+  states[ATV] = { state: "playing", attributes: { ...od, media_artist: "Unlisted", media_duration: 50400.1, media_position: 50000 } };
+  c.hass = hass();
+  ok($(c, ".prog-wrap").hidden && text(c, ".sub") === "Unlisted", "live on a channel with no logo: no 14 h progress line");
+  states[ATV] = { state: "playing", attributes: { app_name: "YouTube TV", media_title: "World News Tonight", media_artist: "BBC TWO HD", media_duration: 48661, media_position: 47762, media_position_updated_at: iso(0) } };
   states[ATV].attributes.media_artist = "Some YouTuber";
   c.hass = hass();
   ok(!$(c, ".logo").style.backgroundImage && text(c, ".sub") === "Some YouTuber", "player: unknown artist keeps the player view");

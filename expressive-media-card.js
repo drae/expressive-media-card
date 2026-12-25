@@ -74,7 +74,7 @@
  */
 
 (() => {
-  const VERSION = "0.11.1";
+  const VERSION = "0.11.2";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -84,6 +84,8 @@
   const LOGO_PX = 56;
   const EPG_REFRESH_MS = 60000;
   const GUIDE_LAG_S = 180; // how long the next programme stands in for a guide that is late to move on
+  const LIVE_WINDOW_S = 12 * 3600; // a live TV app reports at least this as the duration of a live channel (13.5 h and up)
+  const AD_MAX_S = 120;
   const TUNE_DELAY_MS = 2500; // after switching input to live TV, before picking the channel
   const TURN_OFF = 256; // MediaPlayerEntityFeature.TURN_OFF
   const PREVIOUS = 16, NEXT = 32, GROUPING = 524288; // MediaPlayerEntityFeature
@@ -154,7 +156,7 @@
   const channelLists = new Map();
   const loadChannels = (folder) => {
     if (!channelLists.has(folder)) {
-      channelLists.set(folder, fetch(`${folder}channels.json`)
+      channelLists.set(folder, fetch(`${folder}channels.json`, { cache: "no-cache" })
         .then((r) => (r.ok ? r.json() : { channels: [] }))
         .then((j) => j.channels ?? [])
         .catch(() => []));
@@ -457,9 +459,11 @@
         const chLogo = picture(atv) ? null : this._logo(a.media_artist);
         if (chLogo) {
           const g = a.media_title ? this._guide(a.media_artist, now, a.media_title) : null;
+          const demand = a.media_duration < LIVE_WINDOW_S;
           return {
-            title: a.media_title || a.media_artist, sub: this._next(g) || (a.media_title ? a.media_artist : ""), rating: null,
-            art: { kind: "logo", url: chLogo }, progress: this._broadcast(g, now, atv), controls: this._atvControls(atv),
+            title: a.media_title || a.media_artist, sub: (!demand && this._next(g)) || (a.media_title ? a.media_artist : ""), rating: null,
+            art: { kind: "logo", url: chLogo }, progress: demand ? this._onDemand(atv, now) : this._broadcast(g, now, atv),
+            controls: this._atvControls(atv),
           };
         }
         return {
@@ -467,7 +471,7 @@
           sub: show ? episodeLine(a) : a.media_artist || (a.media_title ? a.app_name : "") || "",
           rating: null,
           art: picture(atv) ? { kind: "poster", url: picture(atv) } : null,
-          progress: a.media_duration ? { pos: position(a, playing, now), dur: a.media_duration, live: playing } : null,
+          progress: a.media_duration && !(a.media_artist && a.media_duration >= LIVE_WINDOW_S) ? { pos: position(a, playing, now), dur: a.media_duration, live: playing } : null,
           controls: this._atvControls(atv),
         };
       }
@@ -533,8 +537,20 @@
       return g?.airing && g.next ? `Next: ${g.next} · ${clock(g.nextStart)}` : "";
     }
 
-    // Progress through a guide programme. A live TV app's duration is the programme's end on the app's own
-    // timeline, so what is left of it gives the place in the programme even when it is watched late.
+    // A programme played on demand from a live TV app has its own position. Its adverts are reported as short
+    // items of the same title, so the bar waits where the programme left off.
+    _onDemand(player, now) {
+      const a = player.attributes, playing = player.state === "playing";
+      if (a.media_duration > AD_MAX_S) {
+        this._demand = { title: a.media_title, pos: position(a, playing, now), dur: a.media_duration };
+        return { pos: this._demand.pos, dur: a.media_duration, live: playing };
+      }
+      const held = this._demand;
+      return held && held.title === a.media_title && held.pos != null ? { pos: held.pos, dur: held.dur, live: false } : null;
+    }
+
+    // Progress through a guide programme. A live TV app's duration is taken as the programme's end on the app's
+    // own timeline (not confirmed for long events, whose duration grows in half-hour steps), so what is left of it gives the place in the programme even when it is watched late.
     _broadcast(g, now, player) {
       if (!g) return null;
       if (g.stop == null) return { pos: 0, dur: 0, live: true, clock: [clock(g.start), ""] };
