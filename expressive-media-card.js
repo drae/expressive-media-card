@@ -38,7 +38,7 @@
  *       zoom: 3                         # logo size behind, as a multiple of the sharp logo
  *       strength: 50                    # % opacity
  *
- * Elements: heading, name, toggle, source, card, hero, backdrop, logo, tile, badge, title, subtitle, progress, bar,
+ * Elements: heading, name, toggle, settings, source, card, hero, backdrop, logo, tile, badge, title, subtitle, progress, bar,
  * times, controls, disc, power, speaker, volume, channels, channel; in speaker mode also list, item, menu, cover.
  * Properties are CSS names; size, weight and colour are short for font-size, font-weight and color.
  * Bare numbers become px. Each block can also be a list of single properties.
@@ -65,11 +65,14 @@
  *   favourite_types:                    # Music Assistant favourites to list
  *     - radio
  *     - playlist
+ *   settings:                           # optional cog in the heading: an action, or a list of actions run in order
+ *     action: navigate
+ *     navigation_path: "#speakers"
  *   idle: slim                          # nothing playing: slim = a "Nothing playing" row, hide = hide the card
  */
 
 (() => {
-  const VERSION = "0.10.1";
+  const VERSION = "0.11.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -98,7 +101,7 @@
   };
 
   const TARGETS = {
-    heading: ".heading", name: ".heading .name", toggle: ".heading .tog", source: ".heading .source",
+    heading: ".heading", name: ".heading .name", toggle: ".heading .tog", settings: ".heading .cog", source: ".heading .source",
     channels: ".channels", channel: ".channels .ch", list: ".channels", item: ".channels .ch", menu: ".menu", cover: ".cover",
     card: "ha-card", hero: ".hero", backdrop: ".backdrop", logo: ".logo", tile: ".logo.tile", badge: ".badge",
     title: ".title", subtitle: ".sub", progress: ".progress", bar: ".progress i", times: ".times",
@@ -255,6 +258,7 @@
           <button class="tog" data-list="favs" type="button" hidden aria-expanded="false">Favourites<ha-icon icon="mdi:chevron-down"></ha-icon></button>
           <span class="hl"></span>
           <span class="source"></span>
+          <button class="cog" type="button" aria-label="Settings" title="Settings" hidden><ha-icon icon="mdi:cog"></ha-icon></button>
           <div class="menu" role="menu" hidden></div>
         </div>
         <button class="scrim" type="button" aria-label="Close" hidden></button>
@@ -288,7 +292,7 @@
         backdrop: $(".backdrop"), blurred: $(".blurred"), logo: $(".logo"), badge: $(".badge"),
         title: $(".title"), sub: $(".sub"), progWrap: $(".prog-wrap"), bar: $(".progress i"),
         t0: $(".t0"), t1: $(".t1"), controls: $(".controls"), volume: $(".volume"), row: $(".row"), pwr: $(".pwr"), spk: $(".spk"),
-        heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"),
+        heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"), cog: $(".heading .cog"),
         channels: $(".channels"), list: $(".channels .list"),
         grp: $(".heading .grp"), gname: $(".heading .gname"), menu: $(".menu"), scrim: $(".scrim"),
         qtog: $('.tog[data-list="queue"]'), ftog: $('.tog[data-list="favs"]'), card: $("ha-card"), hero: $(".hero"),
@@ -296,6 +300,7 @@
       };
       this._el.tog.addEventListener("click", () => this._setOpen(!this._open));
       for (const t of [this._el.qtog, this._el.ftog]) t.addEventListener("click", () => this._setList(this._sList === t.dataset.list ? null : t.dataset.list));
+      this._el.cog.addEventListener("click", () => this._runSettings());
       this._el.grp.addEventListener("click", () => this._setMenu(this._el.menu.hidden));
       this._el.scrim.addEventListener("click", () => this._setMenu(false));
       this._el.menu.addEventListener("click", (e) => {
@@ -319,6 +324,19 @@
       for (const ev of ["pointerdown", "keydown"]) this._el.volume.addEventListener(ev, () => this._volOpen && this._armVolIdle());
       this._applyConfig();
       this._mountSlider();
+    }
+
+    async _runSettings() {
+      for (const a of [this._config.settings].flat()) {
+        if (a.action === "navigate") {
+          history.pushState(null, "", a.navigation_path);
+          window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+        } else if (a.action === "perform-action") {
+          const [domain, service] = a.perform_action.split(".");
+          // A failed action must not stop the ones after it.
+          try { await this._hass.callService(domain, service, a.data ?? {}, a.target); } catch (_) { /* Home Assistant shows the error */ }
+        }
+      }
     }
 
     _setVolOpen(open) {
@@ -346,6 +364,7 @@
       this._el.name.textContent = this._config.name ?? "";
       this._el.hero.classList.toggle("spkmode", !!this._speaker);
       this._el.tog.hidden = !this._channelsCfg;
+      this._el.cog.hidden = !this._speaker || !this._config.settings;
       this._el.qtog.hidden = !this._speaker || !this._config.queue;
       this._el.ftog.hidden = !this._speaker || !this._config.favourites;
       this._favs = null;
@@ -1082,7 +1101,11 @@
                     min-width: 0; white-space: nowrap; --mdc-icon-size: 18px; }
     .heading .tog[data-list]:not([hidden]) ~ .tog[data-list] { margin-left: 16px; }
     .heading .tog.on { color: var(--primary-text-color); }
-    .heading .grp:focus-visible, .mi:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .heading .cog { flex: none; width: 32px; height: 32px; margin-left: 16px; border: 0; border-radius: 50%; padding: 0; display: grid;
+      place-items: center; cursor: pointer; background: var(--popupBG, var(--secondary-background-color)); color: var(--primary-text-color); --mdc-icon-size: 18px; }
+    .heading .cog[hidden] { display: none; }
+    .heading .cog ha-icon { display: flex; opacity: 0.7; }
+    .heading .cog:focus-visible, .heading .grp:focus-visible, .mi:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .menu { position: absolute; z-index: 5; top: 36px; left: -8px; width: 248px; display: grid; gap: 4px; padding: 8px;
             background: var(--popupBG, var(--secondary-background-color)); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
     .menu .mh { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${SECONDARY}; padding: 4px 8px; }

@@ -274,6 +274,28 @@ const last = () => JSON.stringify(calls.at(-1));
   c = mk({});
   ok(!$(c, ".heading").hidden && $(c, ".heading .name").textContent === "Kitchen Sonos", "heading uses the player's name without name:");
 
+  // settings cog
+  reset();
+  c = mk({ name: "Kitchen" });
+  ok($(c, ".cog").hidden, "no cog without settings:");
+  c = mk({ name: "Kitchen", settings: { action: "navigate", navigation_path: "#speakers" } });
+  ok(!$(c, ".cog").hidden, "cog with settings:");
+  let moved = 0;
+  w.addEventListener("location-changed", () => moved++);
+  click($(c, ".cog"));
+  await later();
+  ok(w.location.hash === "#speakers" && moved === 1, "cog navigates");
+  w.history.pushState(null, "", "#kitchen");
+  const order = [];
+  c = mk({ name: "Kitchen", settings: [
+    { action: "perform-action", perform_action: "input_select.select_option", target: { entity_id: "input_select.tab" }, data: { option: "Kitchen" } },
+    { action: "navigate", navigation_path: "#speakers" }] });
+  c.hass = { ...hass(), callService: async (...a) => { order.push(JSON.stringify(a), w.location.hash); throw new Error("nope"); } };
+  click($(c, ".cog"));
+  await later(5);
+  ok(order[0] === JSON.stringify(["input_select", "select_option", { option: "Kitchen" }, { entity_id: "input_select.tab" }]) && order[1] === "#kitchen", "actions run in order");
+  ok(w.location.hash === "#speakers", "a failed action doesn't stop the navigation");
+
   for (const el of [...w.document.body.children]) el.remove();
   ok(true, "disconnect without error");
   w.close();
