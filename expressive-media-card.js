@@ -66,13 +66,15 @@
  *     - radio
  *     - playlist
  *   settings:                           # optional cog in the heading: an action, or a list of actions run in order
- *     action: navigate
- *     navigation_path: "#speakers"
+ *     - action: navigate
+ *       navigation_path: "#speakers"
+ *     - action: fire-dom-event          # e.g. pick a local-conditional-card tab in that pop-up
+ *       local_conditional_card: {...}
  *   idle: slim                          # nothing playing: slim = a "Nothing playing" row, hide = hide the card
  */
 
 (() => {
-  const VERSION = "0.11.0";
+  const VERSION = "0.11.1";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -327,16 +329,30 @@
     }
 
     async _runSettings() {
+      let navigated = false;
       for (const a of [this._config.settings].flat()) {
         if (a.action === "navigate") {
           history.pushState(null, "", a.navigation_path);
           window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+          navigated = true;
+        } else if (a.action === "fire-dom-event") {
+          this._fireDom(a, navigated);
         } else if (a.action === "perform-action") {
           const [domain, service] = a.perform_action.split(".");
           // A failed action must not stop the ones after it.
           try { await this._hass.callService(domain, service, a.data ?? {}, a.target); } catch (_) { /* Home Assistant shows the error */ }
         }
       }
+    }
+
+    // A pop-up builds its cards after it opens, so after a navigate the event is repeated until they can
+    // hear it. A touch ends the repeats, or they would undo a tab picked by hand.
+    _fireDom(detail, repeat) {
+      const fire = () => document.body.dispatchEvent(new CustomEvent("ll-custom", { detail, bubbles: true, composed: true }));
+      fire();
+      if (!repeat) return;
+      const timers = [100, 300, 600, 1000, 1500].map((ms) => setTimeout(fire, ms));
+      window.addEventListener("pointerdown", () => timers.forEach(clearTimeout), { once: true, capture: true });
     }
 
     _setVolOpen(open) {

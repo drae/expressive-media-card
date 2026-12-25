@@ -296,6 +296,21 @@ const last = () => JSON.stringify(calls.at(-1));
   ok(order[0] === JSON.stringify(["input_select", "select_option", { option: "Kitchen" }, { entity_id: "input_select.tab" }]) && order[1] === "#kitchen", "actions run in order");
   ok(w.location.hash === "#speakers", "a failed action doesn't stop the navigation");
 
+  // a dom event after a navigate still reaches a listener that is only added later
+  const pick = { action: "fire-dom-event", local_conditional_card: { action: "set", ids: [{ tab: "show" }] } };
+  c = mk({ name: "Kitchen", settings: [{ action: "navigate", navigation_path: "#speakers" }, pick] });
+  const heard = [];
+  click($(c, ".cog"));
+  await later(5);
+  w.document.addEventListener("ll-custom", (e) => heard.push(e.detail));
+  ok(heard.length === 0, "listener added after the first event");
+  await later(200);
+  ok(heard.length > 0 && heard[0].local_conditional_card.ids[0].tab === "show", "late listener still gets the event");
+  w.dispatchEvent(new w.Event("pointerdown"));
+  heard.length = 0;
+  await later(500);
+  ok(heard.length === 0, "a touch ends the repeats");
+
   for (const el of [...w.document.body.children]) el.remove();
   ok(true, "disconnect without error");
   w.close();
