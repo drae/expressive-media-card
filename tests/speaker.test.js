@@ -296,6 +296,25 @@ const last = () => JSON.stringify(calls.at(-1));
   ok(order[0] === JSON.stringify(["input_select", "select_option", { option: "Kitchen" }, { entity_id: "input_select.tab" }]) && order[1] === "#kitchen", "actions run in order");
   ok(w.location.hash === "#speakers", "a failed action doesn't stop the navigation");
 
+  // microphone
+  c = mk({ name: "Kitchen" });
+  ok($(c, ".mic").hidden, "no microphone without mic_mute:");
+  const MIC = "switch.mic";
+  c = mk({ name: "Kitchen", mic_mute: MIC });
+  ok($(c, ".mic").hidden, "microphone hidden while its switch is missing");
+  states[MIC] = { state: "off", attributes: {} };
+  c.hass = hass();
+  ok(!$(c, ".mic").hidden && !$(c, ".mic").classList.contains("muted") && $(c, ".mic ha-icon").icon === "mdi:microphone", "microphone on");
+  click($(c, ".mic"));
+  ok(last() === JSON.stringify(["switch", "toggle", { entity_id: MIC }]), "a tap toggles the switch");
+  states[MIC] = { state: "on", attributes: {} };
+  c.hass = hass();
+  ok($(c, ".mic").classList.contains("muted") && $(c, ".mic ha-icon").icon === "mdi:microphone-off", "follows the switch alone");
+  states[SP] = { state: "idle", attributes: { friendly_name: "Kitchen Sonos" } };
+  c.hass = hass();
+  ok(!$(c, ".mic").hidden && !$(c, ".itext").hidden, "still there with nothing playing");
+  reset();
+
   // a dom event after a navigate still reaches a listener that is only added later
   const pick = { action: "fire-dom-event", local_conditional_card: { action: "set", ids: [{ tab: "show" }] } };
   c = mk({ name: "Kitchen", settings: [{ action: "navigate", navigation_path: "#speakers" }, pick] });

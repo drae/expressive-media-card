@@ -39,7 +39,7 @@
  *       strength: 50                    # % opacity
  *
  * Elements: heading, name, toggle, settings, source, card, hero, backdrop, logo, tile, badge, title, subtitle, progress, bar,
- * times, controls, disc, power, speaker, volume, channels, channel; in speaker mode also list, item, menu, cover.
+ * times, controls, disc, power, speaker, volume, channels, channel; in speaker mode also mic, list, item, menu, cover.
  * Properties are CSS names; size, weight and colour are short for font-size, font-weight and color.
  * Bare numbers become px. Each block can also be a list of single properties.
  *
@@ -65,6 +65,7 @@
  *   favourite_types:                    # Music Assistant favourites to list
  *     - radio
  *     - playlist
+ *   mic_mute: switch.kitchen_mic_mute   # optional microphone disc beside the volume disc; the switch is on while muted
  *   settings:                           # optional cog in the heading: an action, or a list of actions run in order
  *     - action: navigate
  *       navigation_path: "#speakers"
@@ -74,7 +75,7 @@
  */
 
 (() => {
-  const VERSION = "0.11.2";
+  const VERSION = "0.12.0";
   const OFF = new Set(["off", "unavailable", "unknown", "standby"]);
   const ACTIVE = new Set(["playing", "paused"]);
   const BBFC = new Set(["U", "PG", "12A", "12", "15", "18", "R18"]);
@@ -109,7 +110,7 @@
     channels: ".channels", channel: ".channels .ch", list: ".channels", item: ".channels .ch", menu: ".menu", cover: ".cover",
     card: "ha-card", hero: ".hero", backdrop: ".backdrop", logo: ".logo", tile: ".logo.tile", badge: ".badge",
     title: ".title", subtitle: ".sub", progress: ".progress", bar: ".progress i", times: ".times",
-    controls: ".controls", disc: ".disc", power: ".pwr", speaker: ".spk", volume: ".volume",
+    controls: ".controls", disc: ".disc", power: ".pwr", speaker: ".spk", mic: ".mic", volume: ".volume",
   };
   const ALIASES = { size: "font-size", weight: "font-weight", colour: "color" };
   const UNITLESS = new Set(["font-weight", "opacity", "z-index", "line-height", "flex", "flex-grow", "flex-shrink", "order"]);
@@ -226,7 +227,18 @@
       this._hass = hass;
       if (!this.shadowRoot) this._build();
       if (this._slider) this._slider.hass = hass;
+      this._renderMic();
       this._render();
+    }
+
+    _renderMic() {
+      const st = this._speaker && this._config.mic_mute ? this._hass?.states[this._config.mic_mute]?.state : undefined;
+      const b = this._el.mic, muted = st === "on";
+      b.hidden = st !== "on" && st !== "off";
+      b.classList.toggle("muted", muted);
+      b.setAttribute("aria-pressed", String(muted));
+      b.title = muted ? "Microphone muted" : "Microphone on";
+      b.firstElementChild.icon = muted ? "mdi:microphone-off" : "mdi:microphone";
     }
 
     getCardSize() {
@@ -286,6 +298,7 @@
             <div class="itext" hidden><div class="ititle"></div><div class="isub"></div></div>
             <div class="controls"></div>
             <div class="volume"></div>
+            <button class="disc mic" type="button" aria-label="Mute microphone" hidden><ha-icon></ha-icon></button>
             <button class="disc pwr" type="button" aria-label="Turn off" title="Turn off" hidden><ha-icon icon="mdi:power"></ha-icon></button>
             <button class="disc spk" type="button" aria-label="Volume" aria-pressed="false"><ha-icon icon="mdi:volume-high"></ha-icon></button>
           </div>
@@ -296,7 +309,7 @@
         backdrop: $(".backdrop"), blurred: $(".blurred"), logo: $(".logo"), badge: $(".badge"),
         title: $(".title"), sub: $(".sub"), progWrap: $(".prog-wrap"), bar: $(".progress i"),
         t0: $(".t0"), t1: $(".t1"), controls: $(".controls"), volume: $(".volume"), row: $(".row"), pwr: $(".pwr"), spk: $(".spk"),
-        heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"), cog: $(".heading .cog"),
+        heading: $(".heading"), name: $(".heading .name"), tog: $(".heading .tog"), source: $(".heading .source"), cog: $(".heading .cog"), mic: $(".mic"),
         channels: $(".channels"), list: $(".channels .list"),
         grp: $(".heading .grp"), gname: $(".heading .gname"), menu: $(".menu"), scrim: $(".scrim"),
         qtog: $('.tog[data-list="queue"]'), ftog: $('.tog[data-list="favs"]'), card: $("ha-card"), hero: $(".hero"),
@@ -305,6 +318,7 @@
       this._el.tog.addEventListener("click", () => this._setOpen(!this._open));
       for (const t of [this._el.qtog, this._el.ftog]) t.addEventListener("click", () => this._setList(this._sList === t.dataset.list ? null : t.dataset.list));
       this._el.cog.addEventListener("click", () => this._runSettings());
+      this._el.mic.addEventListener("click", () => this._hass.callService("switch", "toggle", { entity_id: this._config.mic_mute }));
       this._el.grp.addEventListener("click", () => this._setMenu(this._el.menu.hidden));
       this._el.scrim.addEventListener("click", () => this._setMenu(false));
       this._el.menu.addEventListener("click", (e) => {
@@ -383,6 +397,7 @@
       this._el.hero.classList.toggle("spkmode", !!this._speaker);
       this._el.tog.hidden = !this._channelsCfg;
       this._el.cog.hidden = !this._speaker || !this._config.settings;
+      this._renderMic();
       this._el.qtog.hidden = !this._speaker || !this._config.queue;
       this._el.ftog.hidden = !this._speaker || !this._config.favourites;
       this._favs = null;
@@ -1214,15 +1229,16 @@
     /* The discs and power, or (after the speaker disc) the volume line; the speaker stays put at the right. */
     .row { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 40px; }
     .controls { display: flex; gap: 8px; flex: none; }
-    .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr, .row.vol .itext { display: none; }
+    .row:not(.vol) .volume, .row.vol .controls, .row.vol .pwr, .row.vol .itext, .row.vol .mic, .mic[hidden] { display: none; }
     .disc {
       width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
       display: grid; place-items: center;
       background: var(--gray100, var(--card-background-color)); color: var(--primary-text-color);
       --mdc-icon-size: 22px; transition: background-color 150ms;
     }
-    .pwr, .spk { margin-left: auto; }
-    .row:not(.vol) .pwr:not([hidden]) + .spk { margin-left: -8px; }
+    .pwr, .mic, .spk { margin-left: auto; }
+    .row:not(.vol) :is(.pwr, .mic):not([hidden]) ~ .spk { margin-left: -8px; }
+    .mic.muted { background: rgb(255, 60, 10); color: #fff; }
     .row.vol .spk { background: var(--expressive-on, rgb(214, 140, 70)); }
     .disc:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .volume { flex: 1; min-width: 0; }

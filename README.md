@@ -123,9 +123,10 @@ Queue and Favourites appear only for Sonos and Music Assistant players, which th
 | `music_assistant` | looked up | The Music Assistant config entry ID. The card reads it from the entity registry if this is not set. |
 | `music_assistant_url` | none | Music Assistant's HTTPS address, e.g. `https://mass.example.com`. Queue and favourite artwork is loaded from it as 80px thumbnails. Music Assistant hands out `http://` image links, which a browser blocks on an `https://` dashboard, so without this the rows show numbers instead of artwork there. |
 | `rows` | `4` | List rows visible before the list scrolls. |
+| `mic_mute` | none | A switch that mutes the speaker's microphone (on = muted). Adds a microphone disc beside the volume disc, red while muted, hidden while the switch is unavailable. |
 | `settings` | none | A cog at the right of the heading. An action, or a list of actions run in order: `navigate` (`navigation_path`), `perform-action` (`perform_action`, `data`, `target`) and `fire-dom-event` (after a `navigate` it repeats for 1.5 s, or until a touch, so a pop-up that is still opening gets it). |
 | `idle` | `slim` | `slim` or `hide`. |
-| `volume`, `volume_idle`, `styles` | | As for a TV. `styles` also takes `list`, `item`, `menu` and `cover`; `styles.blur` defaults to blur 6, strength 60 for cover art. |
+| `volume`, `volume_idle`, `styles` | | As for a TV. `styles` also takes `mic`, `list`, `item`, `menu` and `cover`; `styles.blur` defaults to blur 6, strength 60 for cover art. |
 
 ## Styles
 
